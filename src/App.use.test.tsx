@@ -258,6 +258,22 @@ describe('importing', () => {
     expect(screen.getByText('That file is not a tick backup.')).toBeTruthy()
   })
 
+  it('says what a damaged backup has lost before it replaces anything', async () => {
+    const alarms = { alarms: [{ id: 'a', time: '07:00', days: [], enabled: true }] }
+    save({ ...withTea, alarms })
+    open('#/settings')
+    const bread = { ...tea, id: 'b', label: 'Bread' }
+    await importFile({ settings: {}, countdown: { timers: [bread, null], presets: [] } })
+    expect(labels()).toEqual(['Tea'])
+    expect(screen.getByText(/1 timer cannot be read/)).toBeTruthy()
+
+    press('Import the rest')
+    await act(() => new Promise((done) => setTimeout(done, 300)))
+    expect(labels()).toEqual(['Bread'])
+    // The file does not speak of alarms.
+    expect(stored().alarms).toEqual(alarms)
+  })
+
   it('can be undone', async () => {
     save(withTea)
     open('#/settings')

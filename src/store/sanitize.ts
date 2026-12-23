@@ -32,15 +32,22 @@ const numbers = <K extends string>(entry: Loose, keys: readonly K[]): Partial<Re
     keys.filter((key) => isNumber(entry[key])).map((key) => [key, entry[key]]),
   ) as Partial<Record<K, number>>
 
-/** Keeps what `parse` accepts, and gives a repeated id a new one. */
+type Unread = ((what: string) => void) | undefined
+
+/** Keeps what `parse` accepts, gives a repeated id a new one, and reports the rest. */
 const list = <T extends { id: string }>(
   value: unknown,
   parse: (entry: Loose) => Omit<T, 'id'> | null,
+  what: string,
+  unread: Unread,
 ): T[] => {
   const seen = new Set<string>()
   return (Array.isArray(value) ? value : []).flatMap((entry: unknown): T[] => {
     const parsed = isRecord(entry) ? parse(entry) : null
-    if (parsed === null) return []
+    if (parsed === null) {
+      unread?.(what)
+      return []
+    }
     const own = text((entry as Loose).id)
     const id = own === '' || seen.has(own) ? makeId() : own
     seen.add(id)
@@ -48,11 +55,23 @@ const list = <T extends { id: string }>(
   })
 }
 
-const recents = (value: unknown): RecentDuration[] =>
+/** A filter that reports what it leaves out. */
+const kept =
+  (what: string, accepts: (value: unknown) => boolean, unread: Unread) =>
+  (value: unknown): boolean => {
+    if (accepts(value)) return true
+    unread?.(what)
+    return false
+  }
+
+const recents = (value: unknown, unread: Unread): RecentDuration[] =>
   (Array.isArray(value) ? value : []).flatMap((entry: unknown) => {
     // The first shape this shipped in was a bare `number[]`.
     const durationMs = isRecord(entry) ? entry.durationMs : entry
-    if (!isDuration(durationMs)) return []
+    if (!isDuration(durationMs)) {
+      unread?.('recent duration')
+      return []
+    }
     return [{ label: isRecord(entry) ? text(entry.label) : '', durationMs }]
   })
 
@@ -63,18 +82,29 @@ const recents = (value: unknown): RecentDuration[] =>
  */
 const MOST_PARTICIPANTS = 2 * MAX_PARTICIPANTS
 
-const participants = (value: unknown): MeetingParticipant[] =>
-  list<MeetingParticipant>(value, ({ label, zoneId, startMin, endMin }) => {
-    if (typeof zoneId !== 'string' || !isKnownZone(zoneId)) return null
-    if (!isNumber(startMin) || !isNumber(endMin)) return null
-    if (startMin < 0 || endMin > 1440 || startMin >= endMin) return null
-    return { label: text(label), zoneId, startMin, endMin }
-  }).slice(0, MOST_PARTICIPANTS)
+const participants = (value: unknown, unread: Unread): MeetingParticipant[] => {
+  const people = list<MeetingParticipant>(
+    value,
+    ({ label, zoneId, startMin, endMin }) => {
+      if (typeof zoneId !== 'string' || !isKnownZone(zoneId)) return null
+      if (!isNumber(startMin) || !isNumber(endMin)) return null
+      if (startMin < 0 || endMin > 1440 || startMin >= endMin) return null
+      return { label: text(label), zoneId, startMin, endMin }
+    },
+    'person',
+    unread,
+  )
+  for (const _ of people.splice(MOST_PARTICIPANTS)) unread?.('person')
+  return people
+}
 
-/** `state` has every slice in the right shape; `fallback` is a fresh default. */
-export function sanitize(state: AppState, fallback: AppState): AppState {
+/**
+ * `state` has every slice in the right shape; `fallback` is a usable state.
+ * `unread` is told of every entry that is left out, by what a person calls it.
+ */
+export function sanitize(state: AppState, fallback: AppState, unread?: Unread): AppState {
   const { settings, countdown, stopwatch, interval, metronome, world, meeting, alarms } = state
-  const people = participants(meeting.participants)
+  const people = participants(meeting.participants, unread)
   const { day, ...table } = meeting
 
   return {
@@ -88,25 +118,33 @@ export function sanitize(state: AppState, fallback: AppState): AppState {
       notifications: settings.notifications === true,
     },
     countdown: {
-      timers: list<CountdownItem>(countdown.timers, (timer) =>
-        isDuration(timer.totalMs)
-          ? {
-              label: text(timer.label) || 'Timer',
-              totalMs: timer.totalMs,
-              ...numbers(timer, ['endAt', 'pausedRemainingMs', 'firedAt', 'silencedAt'] as const),
-            }
-          : null,
+      timers: list<CountdownItem>(
+        countdown.timers,
+        (timer) =>
+          isDuration(timer.totalMs)
+            ? {
+                label: text(timer.label) || 'Timer',
+                totalMs: timer.totalMs,
+                ...numbers(timer, ['endAt', 'pausedRemainingMs', 'firedAt', 'silencedAt'] as const),
+              }
+            : null,
+        'timer',
+        unread,
       ),
-      presets: list<Preset>(countdown.presets, (preset) =>
-        isDuration(preset.durationMs)
-          ? { label: text(preset.label), durationMs: preset.durationMs }
-          : null,
+      presets: list<Preset>(
+        countdown.presets,
+        (preset) =>
+          isDuration(preset.durationMs)
+            ? { label: text(preset.label), durationMs: preset.durationMs }
+            : null,
+        'preset',
+        unread,
       ),
-      recents: recents(countdown.recents),
+      recents: recents(countdown.recents, unread),
     },
     stopwatch: {
       accumulatedMs: within(stopwatch.accumulatedMs, 0, Number.MAX_SAFE_INTEGER, 0),
-      laps: stopwatch.laps.filter(isNumber),
+      laps: stopwatch.laps.filter(kept('lap', isNumber, unread)),
       ...numbers(stopwatch as unknown as Loose, ['runningSince'] as const),
     },
     interval: {
@@ -120,7 +158,7 @@ export function sanitize(state: AppState, fallback: AppState): AppState {
     },
     world: {
       zoneIds: [...new Set(world.zoneIds)].filter(
-        (zoneId) => typeof zoneId === 'string' && isKnownZone(zoneId),
+        kept('city', (zoneId) => typeof zoneId === 'string' && isKnownZone(zoneId), unread),
       ),
     },
     meeting: {
@@ -130,18 +168,23 @@ export function sanitize(state: AppState, fallback: AppState): AppState {
       ...(typeof day === 'string' && isDay(day) ? { day } : {}),
     },
     alarms: {
-      alarms: list<AlarmItem>(alarms.alarms, (alarm) => {
-        const { time, days, enabled } = alarm
-        if (typeof time !== 'string' || !TIME.test(time)) return null
-        return {
-          time,
-          days: (Array.isArray(days) ? days : []).filter((day: unknown): day is number =>
-            [0, 1, 2, 3, 4, 5, 6].includes(day as number),
-          ),
-          enabled: enabled !== false,
-          ...numbers(alarm, ['lastRangAt', 'snoozedUntil'] as const),
-        }
-      }),
+      alarms: list<AlarmItem>(
+        alarms.alarms,
+        (alarm) => {
+          const { time, days, enabled } = alarm
+          if (typeof time !== 'string' || !TIME.test(time)) return null
+          return {
+            time,
+            days: (Array.isArray(days) ? days : []).filter((day: unknown): day is number =>
+              [0, 1, 2, 3, 4, 5, 6].includes(day as number),
+            ),
+            enabled: enabled !== false,
+            ...numbers(alarm, ['lastRangAt', 'snoozedUntil'] as const),
+          }
+        },
+        'alarm',
+        unread,
+      ),
     },
   }
 }

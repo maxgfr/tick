@@ -59,15 +59,25 @@ export function loadState(raw: string | null, localZone: string): AppState {
   } catch {
     return fallback
   }
-  if (!isRecord(data)) return fallback
+  return isRecord(data) ? adopt(data, fallback) : fallback
+}
 
+/** `unread` hears of every slice and entry that could not be taken over. */
+function adopt(
+  data: Record<string, unknown>,
+  fallback: AppState,
+  unread?: (what: string) => void,
+): AppState {
   const merged: AppState = { ...fallback }
   for (const key of Object.keys(fallback) as (keyof AppState)[]) {
     // The version field is a literal, not a slice — it stays at whatever the
     // code understands.
     if (key === 'version') continue
     const value = data[key]
-    if (!SLICE_GUARDS[key](value)) continue
+    if (!SLICE_GUARDS[key](value)) {
+      if (value !== undefined) unread?.(key)
+      continue
+    }
     ;(merged as unknown as Record<string, unknown>)[key] = value
   }
 
@@ -86,13 +96,49 @@ export function loadState(raw: string | null, localZone: string): AppState {
       }
     }
   }
-  return sanitize(merged, fallback)
+  return sanitize(merged, fallback, unread)
+}
+
+const PLURALS: Record<string, string> = { person: 'people', city: 'cities' }
+
+export interface Backup {
+  state: AppState
+  /** What the file holds and tick cannot read, counted: "2 timers", "1 alarm". */
+  unread: string[]
 }
 
 /**
- * Whether a file is worth handing to `loadState` for an import. That function
- * answers any JSON with a usable state, which for `package.json` is the default
- * one: importing it erased everything.
+ * What importing a file would lead to, or null when it is not a backup:
+ * `loadState` answers any JSON with a usable state, which for `package.json` is
+ * the default one, and importing it erased everything.
+ *
+ * What the file does not speak of stays as it is in `current`. A backup from an
+ * older version has no alarms because there were none to have, and that is no
+ * reason to remove the ones there are.
  */
-export const isBackup = (data: unknown): boolean =>
-  isRecord(data) && SLICE_GUARDS.countdown(data.countdown) && SLICE_GUARDS.settings(data.settings)
+export function readBackup(data: unknown, current: AppState, localZone: string): Backup | null {
+  if (!isRecord(data)) return null
+  if (!SLICE_GUARDS.countdown(data.countdown) || !SLICE_GUARDS.settings(data.settings)) return null
+
+  // Only what a slice always has: the start of a stopwatch that runs now must
+  // not end up in one that was saved paused.
+  const defaults = defaultState(localZone)
+  const kept = Object.fromEntries(
+    Object.entries(defaults).map(([key, slice]) => {
+      const now = current[key as keyof AppState]
+      if (data[key] === undefined || !isRecord(slice)) return [key, now]
+      const always = Object.entries(now).filter(([field]) => Object.hasOwn(slice, field))
+      return [key, Object.fromEntries(always)]
+    }),
+  ) as unknown as AppState
+
+  const counts = new Map<string, number>()
+  const state = adopt(data, kept, (what) => counts.set(what, (counts.get(what) ?? 0) + 1))
+  return {
+    state,
+    unread: Array.from(counts, ([what, count]) => {
+      if (what in defaults) return `the ${what} part`
+      return `${String(count)} ${count === 1 ? what : (PLURALS[what] ?? `${what}s`)}`
+    }),
+  }
+}

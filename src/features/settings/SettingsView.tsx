@@ -4,7 +4,7 @@ import { configureAudio, playSignal, unlockAudio } from '../../lib/audio.ts'
 import { downloadJson, readJsonFile } from '../../lib/io.ts'
 import { requestNotificationPermission } from '../../lib/notify.ts'
 import { useDispatch, useStore } from '../../store/context.ts'
-import { isBackup, loadState } from '../../store/persist.ts'
+import { readBackup } from '../../store/persist.ts'
 import type { Theme } from '../../store/types.ts'
 
 const THEMES: readonly { value: Theme; label: string }[] = [
@@ -48,6 +48,8 @@ export function SettingsView() {
     playSignal('beat')
   }
   const [note, setNote] = useState('')
+  /** A backup that cannot be read whole, until it is known what to do with it. */
+  const [damaged, setDamaged] = useState<{ data: unknown; unread: string[] } | null>(null)
   const [confirmingClear, setConfirmingClear] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -67,16 +69,26 @@ export function SettingsView() {
     })
   }
 
+  /** The same sanitizer the app boots through, so never a blank screen. */
+  const importBackup = (data: unknown, damageKnown: boolean): void => {
+    const backup = readBackup(data, state, localZone())
+    if (backup === null) {
+      setNote('That file is not a tick backup.')
+    } else if (backup.unread.length > 0 && !damageKnown) {
+      setDamaged({ data, unread: backup.unread })
+      setNote('')
+    } else {
+      dispatch({ type: 'state/replace', state: backup.state })
+      setDamaged(null)
+      setNote('Backup imported.')
+    }
+  }
+
   const importFile = (file: File | undefined): void => {
     if (!file) return
+    setDamaged(null)
     void readJsonFile(file)
-      .then((data) => {
-        if (!isBackup(data)) throw new Error('not a backup')
-        // The same sanitizer the app boots through: an old or hand-edited
-        // backup degrades slice by slice, never to a blank screen.
-        dispatch({ type: 'state/replace', state: loadState(JSON.stringify(data), localZone()) })
-        setNote('Backup imported.')
-      })
+      .then((data) => importBackup(data, false))
       .catch(() => {
         setNote('That file is not a tick backup.')
       })
@@ -217,6 +229,22 @@ export function SettingsView() {
           )}
         </div>
       </section>
+
+      {damaged !== null && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-xs border p-3"
+          style={{ borderColor: 'var(--accent)', background: 'var(--surface)' }}
+        >
+          <p className="flex-1 basis-60 text-sm">
+            {`This backup is damaged: ${damaged.unread.join(', ')} cannot be read and would be left out. Nothing has changed yet.`}
+          </p>
+          <Button variant="primary" onClick={() => importBackup(damaged.data, true)}>
+            Import the rest
+          </Button>
+          <Button onClick={() => setDamaged(null)}>Keep my data</Button>
+        </div>
+      )}
 
       <output
         aria-live="polite"

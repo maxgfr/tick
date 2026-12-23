@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultState } from './reducer.ts'
-import { loadState, STORAGE_KEY, serialize } from './persist.ts'
+import { loadState, readBackup, STORAGE_KEY, serialize } from './persist.ts'
+import type { AppState } from './types.ts'
 
 describe('serialize / loadState round-trip', () => {
   it('round-trips a full state', () => {
@@ -149,6 +150,60 @@ describe('recent durations, from an older build', () => {
         'UTC',
       )
       expect(loaded.countdown.recents).toEqual([])
+    }
+  })
+})
+
+describe('readBackup', () => {
+  const current: AppState = {
+    ...defaultState('UTC'),
+    stopwatch: { accumulatedMs: 5_000, runningSince: 1_000, laps: [] },
+    alarms: { alarms: [{ id: 'a', time: '07:00', days: [], enabled: true }] },
+  }
+  const countdown = { timers: [], presets: [] }
+
+  it('takes a whole backup over as it is', () => {
+    const file = defaultState('Asia/Tokyo')
+    const read = readBackup(JSON.parse(serialize(file)), current, 'UTC')
+    expect(read).toEqual({ state: file, unread: [] })
+  })
+
+  it('leaves alone what an older version could not write', () => {
+    const read = readBackup({ settings: {}, countdown }, current, 'UTC')
+    expect(read?.unread).toEqual([])
+    expect(read?.state.alarms).toEqual(current.alarms)
+    expect(read?.state.stopwatch).toEqual(current.stopwatch)
+  })
+
+  it('does not start a stopwatch that was saved paused', () => {
+    const stopwatch = { accumulatedMs: 9_000, laps: [] }
+    const read = readBackup({ settings: {}, countdown, stopwatch }, current, 'UTC')
+    expect(read?.state.stopwatch).toEqual(stopwatch)
+  })
+
+  it('counts what it cannot read', () => {
+    const file = {
+      settings: {},
+      countdown: { timers: [null, {}], presets: [{ durationMs: 'long' }], recents: [60_000, null] },
+      world: { zoneIds: ['UTC', 'Mars/Olympus'] },
+      meeting: { participants: [{}, {}], durationMin: 30 },
+      alarms: { alarms: 'none' },
+    }
+    const read = readBackup(file, current, 'UTC')
+    expect(read?.unread.toSorted()).toEqual([
+      '1 city',
+      '1 preset',
+      '1 recent duration',
+      '2 people',
+      '2 timers',
+      'the alarms part',
+    ])
+    expect(read?.state.alarms).toEqual(current.alarms)
+  })
+
+  it('is null for a file that is no backup', () => {
+    for (const file of [null, [], 'x', { name: 'x' }, { settings: {}, countdown: {} }]) {
+      expect(readBackup(file, current, 'UTC')).toBeNull()
     }
   })
 })
