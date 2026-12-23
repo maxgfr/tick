@@ -119,4 +119,21 @@ describe('CalcView', () => {
 
     expect(screen.queryByRole('status')?.textContent ?? '').toBe('')
   })
+
+  it('says so instead of rounding numbers that are too large', () => {
+    render(
+      <StoreProvider>
+        <TickerProvider>
+          <CalcView />
+        </TickerProvider>
+      </StoreProvider>,
+    )
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Expression' }), {
+      target: { value: '9007199254740993s - 9007199254740992s' },
+    })
+
+    expect(screen.getByRole('status').textContent).toMatch(/too large/)
+    expect(screen.queryByRole('region', { name: 'Result' })).toBeNull()
+  })
 })

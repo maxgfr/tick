@@ -24,6 +24,9 @@ export function CalcView() {
     if (value === null) {
       return { ms: null, error: "Couldn't understand that — try 1:30 + 45m - 20s." }
     }
+    if (value === 'too large') {
+      return { ms: null, error: 'That is too large to work out to the second.' }
+    }
     return { ms: value, error: '' }
   }, [expression])
 
