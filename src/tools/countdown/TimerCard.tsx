@@ -35,7 +35,8 @@ export function TimerCard({ id }: { id: string }) {
 
   return (
     <li
-      className="flex flex-col gap-3 rounded-xs border p-4"
+      // The margin keeps a card scrolled to clear of the phone's tab bar.
+      className="flex scroll-mb-28 flex-col gap-3 rounded-xs border p-4"
       style={{
         borderColor: done ? 'var(--accent)' : 'var(--line)',
         background: 'var(--surface)',

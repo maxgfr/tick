@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/Button.tsx'
 import {
   durationFromDigits,
@@ -65,6 +65,17 @@ export function CountdownView() {
   }, [])
 
   const timers = countdown.timers
+
+  // The cards sit under the keypad and the presets: on a phone the new one is
+  // off the screen, and Start only seemed to reset the display to 0:00.
+  const cards = useRef<HTMLUListElement>(null)
+  const count = useRef(timers.length)
+  useEffect(() => {
+    if (timers.length > count.current)
+      cards.current?.firstElementChild?.scrollIntoView?.({ block: 'nearest' })
+    count.current = timers.length
+  }, [timers.length])
+
   const anyRunning = timers.some(
     (timer) =>
       timer.pausedRemainingMs === undefined && timer.endAt !== undefined && timer.endAt > now,
@@ -224,7 +235,7 @@ export function CountdownView() {
       />
 
       {timers.length > 0 ? (
-        <ul className="flex flex-col gap-3" aria-label="Running timers">
+        <ul ref={cards} className="flex flex-col gap-3" aria-label="Running timers">
           {[...timers].reverse().map((timer) => (
             <TimerCard key={timer.id} id={timer.id} />
           ))}

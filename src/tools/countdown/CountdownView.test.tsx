@@ -76,6 +76,30 @@ describe('CountdownView', () => {
     expect(within(list).getByText('3:00')).toBeTruthy()
   })
 
+  it('brings a timer that was just started onto the screen', () => {
+    const shown: string[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      shown.push(this.getAttribute('aria-label') ?? '')
+    }
+    try {
+      seed({
+        countdown: {
+          timers: [{ id: 'kept', label: 'Laundry', totalMs: 60_000, endAt: NOW + 60_000 }],
+          presets: defaultState('UTC').countdown.presets,
+          recents: [],
+        },
+      })
+      mount()
+      // A timer restored from the last visit leaves the page where it is.
+      expect(shown).toEqual([])
+
+      fireEvent.click(screen.getByRole('button', { name: /^Tea · green/ }))
+      expect(shown).toEqual(['Timer Tea · green'])
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
+  })
+
   it('rejects input that is not a duration', async () => {
     seed()
     mount()
