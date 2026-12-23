@@ -163,6 +163,8 @@ describe('two tabs that both changed the timers', () => {
       }),
     )
     pass(2_000)
+    // It rings when React renders, as `act` ends; the save comes after that.
+    pass(200)
     const rang = stored().countdown.timers.find(({ id }) => id === 'b')?.firedAt
     expect(rang).toBeDefined()
     pass(5_000)
