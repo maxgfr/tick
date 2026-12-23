@@ -26,5 +26,5 @@ dist-ssr
 # PWA build output
 dev-dist
 
-# Design skill artifacts kept, screenshots not
-.impeccable/screenshots
+# Design tooling output, local to each machine
+.impeccable/

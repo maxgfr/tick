@@ -46,7 +46,11 @@ Timers are kept as timestamps, not accumulated ticks: remaining time is derived
 from the system clock on every render. Background-tab throttling, a reloaded
 page, even a sleeping laptop — the countdown is still right when you look back.
 One shared 250 ms ticker drives the UI; audio is scheduled on the Web Audio
-clock. State persists in `localStorage` and exports/imports as JSON.
+clock. State persists in `localStorage` and exports/imports as JSON. Several open
+tabs share it: each saves its own changes and picks up the others'.
+
+Removing a timer, a preset, an alarm, a city or a person, resetting the stopwatch
+or a workout, and importing a file can all be undone from the bar that appears.
 
 ## Privacy
 
@@ -67,7 +71,8 @@ tick is private by architecture, not by policy:
 
 ## Offline
 
-Installable as a PWA: after the first load, tick works with the network off.
+Installable as a PWA: after the first load, tick works with the network off, and
+a new version waits for you to press Reload.
 Notifications are opt-in from an explicit action; wake lock keeps the display
 alive. There is no motion to opt out of.
 
