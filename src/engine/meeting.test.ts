@@ -57,6 +57,45 @@ describe('availabilityAt', () => {
   })
 })
 
+describe('availabilityAt, on the night the clocks change', () => {
+  const HALF_HOUR = 30 * 60_000
+  const on = (zoneId: string, startMin: number, endMin: number, startMs: number) =>
+    availabilityAt(person('p', zoneId, startMin, endMin), startMs, 30)
+
+  // The hour from `repeats` comes twice, and ends the first time at `changeMs`.
+  it.each([
+    ['America/New_York', 1 * 60, Date.UTC(2026, 10, 1, 6)],
+    ['Australia/Sydney', 2 * 60, Date.UTC(2026, 3, 4, 16)],
+  ])('counts the hour that comes twice as two: %s', (zoneId, repeats, changeMs) => {
+    // Gone at half past: the half hour after that is not work, though it ends
+    // at an earlier time than it began.
+    const until = repeats + 30
+    expect(on(zoneId, 0, until, changeMs - 2 * HALF_HOUR)).toBe('working')
+    expect(on(zoneId, 0, until, changeMs - HALF_HOUR)).toBe('fringe')
+    expect(on(zoneId, 0, until, changeMs + HALF_HOUR)).toBe('off')
+
+    // Starting when that hour is over at last: two hours after it first began.
+    const from = repeats + 60
+    expect(on(zoneId, from, from + 480, changeMs - 2 * HALF_HOUR)).toBe('off')
+    expect(on(zoneId, from, from + 480, changeMs)).toBe('fringe')
+    expect(on(zoneId, from, from + 480, changeMs + 2 * HALF_HOUR)).toBe('working')
+  })
+
+  // The clock jumps from 02:00 to 03:00 at `changeMs`.
+  it.each([
+    ['America/New_York', Date.UTC(2026, 2, 8, 7)],
+    ['Australia/Sydney', Date.UTC(2026, 9, 3, 16)],
+  ])('does not count the hour that never comes: %s', (zoneId, changeMs) => {
+    const last = changeMs - HALF_HOUR
+    // Until 02:30, which the clock passes as it jumps.
+    expect(on(zoneId, 0, 150, last)).toBe('working')
+    expect(on(zoneId, 0, 150, changeMs)).toBe('fringe')
+    // From 03:00, half an hour after 01:30.
+    expect(on(zoneId, 180, 660, last)).toBe('fringe')
+    expect(on(zoneId, 180, 660, changeMs)).toBe('working')
+  })
+})
+
 describe('buildGrid', () => {
   const roster = [person('paris', 'Europe/Paris'), person('ny', 'America/New_York')]
 

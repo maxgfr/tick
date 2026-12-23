@@ -105,8 +105,46 @@ export function daysBetween(from: string, to: string): number {
   return Math.round(ms / 86_400_000)
 }
 
-const withinWindow = (startLocal: number, endLocal: number, from: number, to: number): boolean =>
-  startLocal >= from && endLocal <= to
+/** One participant's working day, as instants. */
+interface Workday {
+  openMs: number
+  closeMs: number
+  /** The day itself: midnight to midnight, 23, 24 or 25 hours apart. */
+  dayMs: readonly [number, number]
+}
+
+/**
+ * Instants, not minutes on the clock: on the night the clocks change, those
+ * stand still or run backwards, and a meeting that ends "at 01:00" can end an
+ * hour after someone who works until 01:30 has left. Where the clock reads a
+ * time twice, it opens and closes at the first.
+ */
+function workdayOf(participant: MeetingParticipant, day: string): Workday {
+  const at = (minutes: number): number => {
+    const isMidnight = minutes === 24 * 60
+    const date = parseDay(isMidnight ? shiftDay(day, 1) : day)!
+    const hour = isMidnight ? 0 : Math.floor(minutes / 60)
+    return zonedTimeToInstant(participant.zoneId, { ...date, hour, minute: minutes % 60 })
+  }
+  return {
+    openMs: at(participant.startMin),
+    closeMs: at(participant.endMin),
+    dayMs: [at(0), at(24 * 60)],
+  }
+}
+
+const availabilityIn = (
+  { openMs, closeMs, dayMs }: Workday,
+  startMs: number,
+  endMs: number,
+): Availability => {
+  if (startMs >= openMs && endMs <= closeMs) return 'working'
+  const fringeMs = FRINGE_MIN * MIN_MS
+  return startMs >= Math.max(dayMs[0], openMs - fringeMs) &&
+    endMs <= Math.min(dayMs[1], closeMs + fringeMs)
+    ? 'fringe'
+    : 'off'
+}
 
 /**
  * Where a whole meeting span falls in one participant's local day.
@@ -120,29 +158,8 @@ export function availabilityAt(
   startMs: number,
   durationMin: number,
 ): Availability {
-  const start = zonedParts(participant.zoneId, new Date(startMs))
-  const end = zonedParts(participant.zoneId, new Date(startMs + durationMin * MIN_MS))
-
-  const startLocal = start.hour * 60 + start.minute
-  const endLocal = end.hour * 60 + end.minute
-
-  // Same civil day, or the meeting spills past local midnight.
-  if (dayOf(start) !== dayOf(end) && endLocal !== 0) return 'off'
-  const endMinutes = dayOf(start) === dayOf(end) ? endLocal : 24 * 60
-
-  if (withinWindow(startLocal, endMinutes, participant.startMin, participant.endMin))
-    return 'working'
-  if (
-    withinWindow(
-      startLocal,
-      endMinutes,
-      participant.startMin - FRINGE_MIN,
-      participant.endMin + FRINGE_MIN,
-    )
-  ) {
-    return 'fringe'
-  }
-  return 'off'
+  const day = dayOf(zonedParts(participant.zoneId, new Date(startMs)))
+  return availabilityIn(workdayOf(participant, day), startMs, startMs + durationMin * MIN_MS)
 }
 
 const verdictOf = (availabilities: readonly Availability[]): SlotVerdict => {
@@ -175,6 +192,15 @@ export function buildGrid(
   const dayStart = zonedTimeToInstant(anchor.zoneId, parsed)
   const slots: Slot[] = []
 
+  // Once per person and day, not once per slot.
+  const workdays = new Map<string, Workday>()
+  const workday = (participant: MeetingParticipant, localDay: string): Workday => {
+    const key = `${participant.id} ${localDay}`
+    const known = workdays.get(key) ?? workdayOf(participant, localDay)
+    workdays.set(key, known)
+    return known
+  }
+
   // A guard, not a limit: 50 is the longest a civil day can be in half-hours.
   for (let step = 0; step < 60; step += 1) {
     const startMs = dayStart + step * SLOT_MIN * MIN_MS
@@ -183,11 +209,16 @@ export function buildGrid(
 
     const cells = participants.map((participant) => {
       const local = zonedParts(participant.zoneId, new Date(startMs))
+      const localDay = dayOf(local)
       return {
         id: participant.id,
-        availability: availabilityAt(participant, startMs, durationMin),
+        availability: availabilityIn(
+          workday(participant, localDay),
+          startMs,
+          startMs + durationMin * MIN_MS,
+        ),
         time: `${pad(local.hour)}:${pad(local.minute)}`,
-        dayOffset: daysBetween(day, dayOf(local)),
+        dayOffset: daysBetween(day, localDay),
       }
     })
 

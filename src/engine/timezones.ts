@@ -78,10 +78,8 @@ export function offsetMs(timeZone: string, date: Date): number {
  * The inverse of `zonedParts`: the instant at which a zone's wall clock reads
  * these parts.
  *
- * Two passes, because the offset you need is the offset *at the answer*, not
- * at the guess. Guess by treating the wall clock as UTC, subtract the offset
- * there, then re-read the offset at that instant and correct once if the
- * first guess landed on the other side of a transition.
+ * The offset you need is the offset *at the answer*, not at a guess, so both
+ * offsets in play around that day are tried, and read back.
  *
  * Around a DST change the wall clock is not a bijection, so the edges are
  * defined rather than left to chance: in a spring-forward gap (a local time
@@ -116,9 +114,17 @@ export function zonedTimeToInstant(
 
   const valid = candidates.filter(reads)
   // An overlap has two answers — take the earlier, the first time the clock
-  // reads this. A gap has none: the wall clock never happens, so return the
-  // instant just past the jump rather than a time that does not exist.
-  return valid.length > 0 ? Math.min(...valid) : Math.max(...candidates)
+  // reads this. A gap has none: the clock jumps past it somewhere between the
+  // two, and that jump is the first instant at which it reads this or later.
+  if (valid.length > 0) return Math.min(...valid)
+  let [before, after] = [Math.min(...candidates), Math.max(...candidates)]
+  const offset = offsetMs(timeZone, new Date(before))
+  while (after - before > 60_000) {
+    const middle = before + Math.floor((after - before) / 120_000) * 60_000
+    if (offsetMs(timeZone, new Date(middle)) === offset) before = middle
+    else after = middle
+  }
+  return after
 }
 
 /** True when the zone id is one the platform's timezone tables recognise. */

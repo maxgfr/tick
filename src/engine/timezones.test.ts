@@ -137,6 +137,11 @@ describe('zonedTimeToInstant', () => {
     expect(back.hour).toBe(3)
   })
 
+  it('takes the moment of the jump for a time inside the gap', () => {
+    const wall = { year: 2026, month: 3, day: 29, hour: 2, minute: 30 }
+    expect(zonedTimeToInstant('Europe/Paris', wall)).toBe(Date.UTC(2026, 2, 29, 1))
+  })
+
   it('takes the earlier of the two readings in a fall-back overlap', () => {
     // 02:30 happens twice on 2026-10-25; the first is still at +02:00.
     const at = zonedTimeToInstant('Europe/Paris', {
