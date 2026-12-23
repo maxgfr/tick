@@ -46,8 +46,10 @@ export function MeetingGrid({
     participant.label.trim() === '' ? cityOf(participant.zoneId) : participant.label
 
   return (
+    // `relative` keeps the hidden texts of the rows inside the scroller; without
+    // it they stretched the page by the full height of the day.
     <div
-      className="overflow-x-auto rounded-xs border"
+      className="relative overflow-x-auto rounded-xs border"
       style={{ borderColor: 'var(--line)', maxHeight: '70vh', overflowY: 'auto' }}
     >
       <table className="w-full border-collapse text-sm">

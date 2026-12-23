@@ -202,23 +202,27 @@ function AlarmRow({ alarm, now }: { alarm: AlarmItem; now: number }) {
           // and it never said what the control does.
           aria-label={`Enable alarm ${alarm.time}`}
           onClick={() => dispatch({ type: 'alarm/toggle', id: alarm.id, now })}
-          className="touch-target h-6 w-11 rounded-full border transition-colors"
-          style={{
-            borderColor: alarm.enabled ? 'var(--accent)' : 'var(--line)',
-            background: alarm.enabled ? 'var(--accent)' : 'transparent',
-            position: 'relative',
-          }}
+          className="touch-target flex items-center justify-center"
         >
-          {/* The knob moves between two positions; it does not travel there.
+          {/* The track is its own box: a finger needs a square, a switch is not one. */}
+          <span
+            className="relative h-6 w-11 rounded-full border transition-colors"
+            style={{
+              borderColor: alarm.enabled ? 'var(--accent)' : 'var(--line)',
+              background: alarm.enabled ? 'var(--accent)' : 'transparent',
+            }}
+          >
+            {/* The knob moves between two positions; it does not travel there.
               This was the one real displacement left in the app, and it was
               never gated on prefers-reduced-motion. */}
-          <span
-            className="absolute top-0.5 h-4 w-4 rounded-full"
-            style={{
-              left: alarm.enabled ? 'calc(100% - 1.125rem)' : '0.125rem',
-              background: alarm.enabled ? 'var(--accent-ink)' : 'var(--ink-3)',
-            }}
-          />
+            <span
+              className="absolute top-0.5 h-4 w-4 rounded-full"
+              style={{
+                left: alarm.enabled ? 'calc(100% - 1.125rem)' : '0.125rem',
+                background: alarm.enabled ? 'var(--accent-ink)' : 'var(--ink-3)',
+              }}
+            />
+          </span>
         </button>
         <Button
           variant="danger"
