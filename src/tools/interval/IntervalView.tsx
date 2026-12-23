@@ -79,12 +79,12 @@ export function IntervalView() {
             Start
           </Button>
         )}
-        {running && (
+        {running && !done && (
           <Button onClick={() => dispatch({ type: 'interval/pause', now: Date.now() })}>
             Pause
           </Button>
         )}
-        {!running && active && (
+        {!running && active && !done && (
           <Button
             variant="primary"
             onClick={() => dispatch({ type: 'interval/resume', now: Date.now() })}

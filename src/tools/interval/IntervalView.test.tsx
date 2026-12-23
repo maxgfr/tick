@@ -114,6 +114,20 @@ describe('IntervalView', () => {
     focus.mockRestore()
   })
 
+  it('has nothing left to pause once it is done', () => {
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    // The default workout is 7:40 long.
+    advance(459_000)
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy()
+    advance(2_000)
+    expect(screen.getByText('DONE')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Pause|Resume/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy()
+  })
+
   it('freezes the phase while paused', () => {
     mount()
     fireEvent.click(screen.getByRole('button', { name: 'Start' }))
