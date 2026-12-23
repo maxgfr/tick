@@ -268,6 +268,20 @@ describe('importing', () => {
 
     expect(labels()).toEqual(['Tea'])
   })
+
+  it('gives the paused timer back even after the imported one rang', async () => {
+    const { endAt, ...paused } = tea
+    save({ countdown: { timers: [{ ...paused, pausedRemainingMs: 5_000 }], presets: [] } })
+    open('#/settings')
+    // As it was in the file: running, and over by now.
+    const ended = { ...tea, endAt: endAt - 3_600_000 }
+    await importFile({ settings: {}, countdown: { timers: [ended], presets: [] } })
+    expect(stored().countdown.timers[0]?.firedAt).toBeDefined()
+    press('Undo')
+    await act(() => new Promise((done) => setTimeout(done, 300)))
+
+    expect(stored().countdown.timers[0]?.pausedRemainingMs).toBe(5_000)
+  })
 })
 
 describe('taking back a removal', () => {

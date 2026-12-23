@@ -11,9 +11,37 @@ export interface Undo {
   after: AppState
 }
 
-/** `state` without what that one action did. Everything else stays as it is. */
-export const undone = ({ before, after }: Undo, state: AppState): AppState =>
-  mergeStates(after, before, state, { yields: true })
+/** What ringing leaves on a timer or an alarm. Nobody edits these. */
+const RINGING = ['firedAt', 'silencedAt', 'lastRangAt', 'snoozedUntil']
+
+/** `entries` with the marks of ringing they have in `now`. */
+const rung = <T extends { id: string }>(entries: readonly T[], now: readonly T[]): T[] =>
+  entries.map((entry) => {
+    const other = now.find(({ id }) => id === entry.id)
+    if (other === undefined) return entry
+    const isMark = ([key]: [string, unknown]): boolean => RINGING.includes(key)
+    return Object.fromEntries([
+      ...Object.entries(entry).filter((field) => !isMark(field)),
+      ...Object.entries(other).filter(isMark),
+    ]) as unknown as T
+  })
+
+/**
+ * `state` without what that one action did. Everything else stays as it is.
+ *
+ * A timer that rang in the meantime was not changed by anyone: that must not
+ * keep an older one from coming back, and one that has rung does not ring again.
+ */
+export const undone = ({ before, after }: Undo, state: AppState): AppState => {
+  const { countdown, alarms } = after
+  const since: AppState = {
+    ...after,
+    countdown: { ...countdown, timers: rung(countdown.timers, state.countdown.timers) },
+    alarms: { alarms: rung(alarms.alarms, state.alarms.alarms) },
+  }
+  const back = mergeStates(after, since, before, { yields: true })
+  return mergeStates(since, back, state, { yields: true })
+}
 
 /**
  * What to call an action that takes something away. Null for any other.
