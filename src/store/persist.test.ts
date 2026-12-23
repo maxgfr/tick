@@ -154,6 +154,12 @@ describe('recent durations, from an older build', () => {
   })
 })
 
+it('repairs laps an earlier version stored below zero', () => {
+  const stopwatch = { accumulatedMs: 9_000, laps: [-60_000, 4_000, 1_000, 9_000] }
+  const loaded = loadState(JSON.stringify({ stopwatch }), 'UTC')
+  expect(loaded.stopwatch.laps).toEqual([0, 4_000, 4_000, 9_000])
+})
+
 describe('readBackup', () => {
   const current: AppState = {
     ...defaultState('UTC'),

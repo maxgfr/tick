@@ -64,6 +64,15 @@ const kept =
     return false
   }
 
+/** An earlier version could store a lap below zero, or below the one before it. */
+const climbing = (laps: readonly number[]): number[] => {
+  let highest = 0
+  return laps.map((lap) => {
+    highest = Math.max(highest, lap)
+    return highest
+  })
+}
+
 const recents = (value: unknown, unread: Unread): RecentDuration[] =>
   (Array.isArray(value) ? value : []).flatMap((entry: unknown) => {
     // The first shape this shipped in was a bare `number[]`.
@@ -144,7 +153,7 @@ export function sanitize(state: AppState, fallback: AppState, unread?: Unread): 
     },
     stopwatch: {
       accumulatedMs: within(stopwatch.accumulatedMs, 0, Number.MAX_SAFE_INTEGER, 0),
-      laps: stopwatch.laps.filter(kept('lap', isNumber, unread)),
+      laps: climbing(stopwatch.laps.filter(kept('lap', isNumber, unread))),
       ...numbers(stopwatch as unknown as Loose, ['runningSince'] as const),
     },
     interval: {

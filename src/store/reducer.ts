@@ -14,6 +14,7 @@ import {
 } from '../engine/meeting.ts'
 import { clampConfig } from '../engine/intervals.ts'
 import { reanchor } from '../engine/metronome.ts'
+import { elapsedMs } from '../engine/stopwatch.ts'
 import { makeId } from '../lib/id.ts'
 import type { Action } from './actions.ts'
 import type { AppState, CountdownItem, RecentDuration } from './types.ts'
@@ -219,21 +220,21 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, stopwatch: { ...state.stopwatch, runningSince: action.now } }
     }
     case 'stopwatch/pause': {
-      const { runningSince, accumulatedMs, laps } = state.stopwatch
+      const { runningSince, laps } = state.stopwatch
       if (runningSince === undefined) return state
       return {
         ...state,
-        stopwatch: { accumulatedMs: accumulatedMs + (action.now - runningSince), laps },
+        stopwatch: { accumulatedMs: elapsedMs(state.stopwatch, action.now), laps },
       }
     }
     case 'stopwatch/lap': {
-      const { runningSince, accumulatedMs, laps } = state.stopwatch
+      const { runningSince, laps } = state.stopwatch
       if (runningSince === undefined) return state
       return {
         ...state,
         stopwatch: {
           ...state.stopwatch,
-          laps: [...laps, accumulatedMs + (action.now - runningSince)],
+          laps: [...laps, elapsedMs(state.stopwatch, action.now)],
         },
       }
     }
@@ -260,7 +261,8 @@ export function reducer(state: AppState, action: Action): AppState {
         ...state,
         interval: {
           config,
-          pausedElapsedMs: (pausedElapsedMs ?? 0) + (action.now - startedAt),
+          // The system clock may have been set back in between.
+          pausedElapsedMs: (pausedElapsedMs ?? 0) + Math.max(0, action.now - startedAt),
         },
       }
     }

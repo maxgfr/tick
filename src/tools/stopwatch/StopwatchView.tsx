@@ -3,6 +3,7 @@ import { Button } from '../../components/Button.tsx'
 import { fitReadout } from '../../components/fitReadout.ts'
 import { Readout } from '../../components/Readout.tsx'
 import { formatClock } from '../../engine/duration.ts'
+import { elapsedMs } from '../../engine/stopwatch.ts'
 import { useRafNow } from '../../hooks/useRafNow.ts'
 import { useWakeLock } from '../../hooks/useWakeLock.ts'
 import { unlockAudio } from '../../lib/audio.ts'
@@ -18,12 +19,9 @@ export function StopwatchView() {
   const { stopwatch } = useStore()
   const dispatch = useDispatch()
 
-  const runningSince = stopwatch.runningSince
-  const running = runningSince !== undefined
+  const running = stopwatch.runningSince !== undefined
   const now = useRafNow(running)
-  // `now` is a frame old on the tap that starts it, which read as "-0:07.3".
-  const elapsed =
-    stopwatch.accumulatedMs + (runningSince !== undefined ? Math.max(0, now - runningSince) : 0)
+  const elapsed = elapsedMs(stopwatch, now)
 
   useEffect(() => {
     const unlock = (): void => unlockAudio()

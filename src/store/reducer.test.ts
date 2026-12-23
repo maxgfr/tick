@@ -198,6 +198,18 @@ describe('stopwatch', () => {
     expect(reset.stopwatch).toEqual({ accumulatedMs: 0, laps: [] })
   })
 
+  it('neither goes below zero nor back when the system clock is set back', () => {
+    const started = reducer(state(), { type: 'stopwatch/start', now: NOW })
+    const early = reducer(started, { type: 'stopwatch/pause', now: NOW - MIN })
+    expect(early.stopwatch).toEqual({ accumulatedMs: 0, laps: [] })
+
+    const lapped = reducer(started, { type: 'stopwatch/lap', now: NOW + 30_000 })
+    const again = reducer(lapped, { type: 'stopwatch/lap', now: NOW - MIN })
+    expect(again.stopwatch.laps).toEqual([30_000, 30_000])
+    const paused = reducer(again, { type: 'stopwatch/pause', now: NOW + 10_000 })
+    expect(paused.stopwatch.accumulatedMs).toBe(30_000)
+  })
+
   it('starting an already-running stopwatch changes nothing', () => {
     const started = reducer(state(), { type: 'stopwatch/start', now: NOW })
     expect(reducer(started, { type: 'stopwatch/start', now: NOW + 5_000 })).toBe(started)
@@ -216,6 +228,12 @@ describe('interval', () => {
 
     const resumed = reducer(paused, { type: 'interval/resume', now: NOW + 10 * MIN })
     expect(resumed.interval).toMatchObject({ startedAt: NOW + 10 * MIN - 40_000 })
+  })
+
+  it('pauses at zero when the system clock is set back', () => {
+    const started = reducer(state(), { type: 'interval/start', now: NOW })
+    const paused = reducer(started, { type: 'interval/pause', now: NOW - MIN })
+    expect(paused.interval.pausedElapsedMs).toBe(0)
   })
 
   it('clears the run on reset', () => {

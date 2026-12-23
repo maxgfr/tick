@@ -33,7 +33,8 @@ export function IntervalView() {
   const running = interval.startedAt !== undefined
   const active = running || interval.pausedElapsedMs !== undefined
   const elapsed =
-    interval.pausedElapsedMs ?? (interval.startedAt !== undefined ? now - interval.startedAt : 0)
+    interval.pausedElapsedMs ??
+    (interval.startedAt !== undefined ? Math.max(0, now - interval.startedAt) : 0)
   const phase = active && elapsed < total ? phaseAt(timeline, elapsed) : null
   const done = active && elapsed >= total
   const phaseRemaining = phase !== null ? phase.endMs - elapsed : 0
