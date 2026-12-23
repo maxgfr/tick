@@ -94,7 +94,7 @@ timers with it (documented behavior, not drift).
 
 ## Evidence on Hand
 
-The shipped app itself at the URL above; this repository's tests (389) and CI.
+The shipped app itself at the URL above; this repository's tests (426) and CI.
 No screenshots, testimonials, usage data, or metrics exist — future work must
 not fabricate any.
 

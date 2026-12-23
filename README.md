@@ -67,8 +67,9 @@ tick is private by architecture, not by policy:
 - **Fonts are self-hosted** (IBM Plex Sans Condensed and IBM Plex Sans, OFL);
   no CDN, no font telemetry, no third-party anything.
 - **Meeting share links** are hash fragments, which browsers never put on the
-  wire. The link is a string only tick can read; nothing is uploaded to make
-  one.
+  wire; nothing is uploaded to make one. The link is encoded, not encrypted:
+  whoever has it can read the names, cities and working hours in it, and so can
+  every chat or mailbox it is sent through.
 
 ## Offline
 
@@ -86,7 +87,7 @@ pnpm dev
 ```
 
 Vite + React 19 + TypeScript (strict) + Tailwind 4 + vite-plugin-pwa, tested
-with Vitest (389 tests), linted with oxlint, formatted with Prettier. Time
+with Vitest (426 tests), linted with oxlint, formatted with Prettier. Time
 logic lives in `src/engine/` as pure, fully tested functions — no React, no
 DOM.
 

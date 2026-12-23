@@ -255,7 +255,7 @@ export function MeetingView() {
             {copied === 'summary'
               ? 'Summary copied.'
               : copied === 'link'
-                ? 'Link copied — it carries the whole table, and never leaves your device on its own.'
+                ? 'Link copied — it carries the whole table: whoever has it can read the names, cities and hours. It never leaves your device on its own.'
                 : copied === 'refused'
                   ? 'The browser refused to copy. Nothing is in the clipboard.'
                   : copied === 'too many'
