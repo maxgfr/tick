@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Button } from '../../components/Button.tsx'
+import { MAX_PARTICIPANTS } from '../../engine/meeting.ts'
 import { useUndo } from '../../store/context.ts'
 
 /**
@@ -31,7 +32,13 @@ export function UndoBar({ desktop }: { desktop: boolean }) {
           className="pointer-events-auto flex max-w-full items-center gap-2 rounded-xs border py-2 pr-2 pl-4"
           style={{ background: 'var(--surface)', borderColor: 'var(--accent)' }}
         >
-          <p className="min-w-0 truncate text-sm">{undo.label}</p>
+          {undo.refused ? (
+            <p className="min-w-0 text-sm">
+              {`Not undone: a meeting has room for ${String(MAX_PARTICIPANTS)} people. Remove one, then press Undo again.`}
+            </p>
+          ) : (
+            <p className="min-w-0 truncate text-sm">{undo.label}</p>
+          )}
           <Button variant="primary" onClick={take}>
             Undo
           </Button>

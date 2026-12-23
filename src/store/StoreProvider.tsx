@@ -8,7 +8,7 @@ import { ANCESTRY_KEY, loadState, REVISION_KEY, serialize, STORAGE_KEY } from '.
 import { reducer } from './reducer.ts'
 import { readAncestry, takeIn, type Ancestry, type Stored } from './shared.ts'
 import type { AppState } from './types.ts'
-import { undoLabel, undone, type Undo } from './undo.ts'
+import { overfills, undoLabel, undone, type Undo } from './undo.ts'
 
 const localZone = (): string => {
   try {
@@ -169,8 +169,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
       if (after === before) return
       show(after)
       const label = undoLabel(before, action)
-      if (label !== null) setUndo({ label, before, after })
-      else if (action.type === 'state/clear') {
+      if (label !== null) {
+        setUndo((offer) =>
+          // The room it asked for: the offer that was refused can be taken now.
+          offer?.refused && action.type === 'meeting/participant/remove'
+            ? { label: offer.label, before: offer.before, after: offer.after }
+            : { label, before, after },
+        )
+      }
+      if (action.type === 'state/clear') {
         setUndo(null)
         cleared.current = true
       }
@@ -182,7 +189,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
     () => ({
       undo,
       take: () => {
-        if (undo !== null) show(undone(undo, latest.current))
+        if (undo === null) return
+        const next = undone(undo, latest.current)
+        if (overfills(latest.current, next)) {
+          setUndo({ ...undo, refused: true })
+          return
+        }
+        show(next)
         setUndo(null)
       },
       dismiss: () => setUndo(null),

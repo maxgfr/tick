@@ -9,6 +9,7 @@ import {
   decodeMeeting,
   encodeMeeting,
   formatSummary,
+  MAX_PARTICIPANTS,
   shiftDay,
   todayInZone,
   type MeetingParticipant,
@@ -240,7 +241,14 @@ export function MeetingView() {
             >
               Copy summary
             </Button>
-            <Button onClick={() => copy(shareLink(), 'link')}>Copy link</Button>
+            <Button
+              onClick={() => {
+                if (meeting.participants.length > MAX_PARTICIPANTS) setCopied('too many')
+                else copy(shareLink(), 'link')
+              }}
+            >
+              Copy link
+            </Button>
             <Button onClick={() => setSelectedAt(null)}>Clear</Button>
           </div>
           <output aria-live="polite" className="text-xs" style={{ color: 'var(--ink-3)' }}>
@@ -250,7 +258,9 @@ export function MeetingView() {
                 ? 'Link copied — it carries the whole table, and never leaves your device on its own.'
                 : copied === 'refused'
                   ? 'The browser refused to copy. Nothing is in the clipboard.'
-                  : ''}
+                  : copied === 'too many'
+                    ? `A link holds ${String(MAX_PARTICIPANTS)} people at most. Remove someone first.`
+                    : ''}
           </output>
         </section>
       )}

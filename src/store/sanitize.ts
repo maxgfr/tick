@@ -56,13 +56,20 @@ const recents = (value: unknown): RecentDuration[] =>
     return [{ label: isRecord(entry) ? text(entry.label) : '', durationMs }]
   })
 
+/**
+ * More than a table holds, because two tabs can each have added the last one:
+ * the newest must not vanish at the next visit. The meeting itself says that it
+ * is one too many. The bound is there for a file someone wrote by hand.
+ */
+const MOST_PARTICIPANTS = 2 * MAX_PARTICIPANTS
+
 const participants = (value: unknown): MeetingParticipant[] =>
   list<MeetingParticipant>(value, ({ label, zoneId, startMin, endMin }) => {
     if (typeof zoneId !== 'string' || !isKnownZone(zoneId)) return null
     if (!isNumber(startMin) || !isNumber(endMin)) return null
     if (startMin < 0 || endMin > 1440 || startMin >= endMin) return null
     return { label: text(label), zoneId, startMin, endMin }
-  }).slice(0, MAX_PARTICIPANTS)
+  }).slice(0, MOST_PARTICIPANTS)
 
 /** `state` has every slice in the right shape; `fallback` is a fresh default. */
 export function sanitize(state: AppState, fallback: AppState): AppState {

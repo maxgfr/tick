@@ -1,5 +1,5 @@
 import { formatClock } from '../engine/duration.ts'
-import { cityOf } from '../engine/meeting.ts'
+import { cityOf, MAX_PARTICIPANTS } from '../engine/meeting.ts'
 import type { Action } from './actions.ts'
 import { mergeStates } from './merge.ts'
 import type { AppState } from './types.ts'
@@ -9,17 +9,19 @@ export interface Undo {
   label: string
   before: AppState
   after: AppState
+  /** It was asked for and could not be done: the table is full. */
+  refused?: true
 }
 
 /** What ringing leaves on a timer or an alarm. Nobody edits these. */
-const RINGING = ['firedAt', 'silencedAt', 'lastRangAt', 'snoozedUntil']
+const RINGING = new Set(['firedAt', 'silencedAt', 'lastRangAt', 'snoozedUntil'])
 
 /** `entries` with the marks of ringing they have in `now`. */
 const rung = <T extends { id: string }>(entries: readonly T[], now: readonly T[]): T[] =>
   entries.map((entry) => {
     const other = now.find(({ id }) => id === entry.id)
     if (other === undefined) return entry
-    const isMark = ([key]: [string, unknown]): boolean => RINGING.includes(key)
+    const isMark = ([key]: [string, unknown]): boolean => RINGING.has(key)
     return Object.fromEntries([
       ...Object.entries(entry).filter((field) => !isMark(field)),
       ...Object.entries(other).filter(isMark),
@@ -42,6 +44,10 @@ export const undone = ({ before, after }: Undo, state: AppState): AppState => {
   const back = mergeStates(after, since, before, { yields: true })
   return mergeStates(since, back, state, { yields: true })
 }
+
+/** Whether going from one state to the other seats more people than there is room for. */
+export const overfills = (from: AppState, to: AppState): boolean =>
+  to.meeting.participants.length > Math.max(MAX_PARTICIPANTS, from.meeting.participants.length)
 
 /**
  * What to call an action that takes something away. Null for any other.

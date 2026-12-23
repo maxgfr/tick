@@ -435,6 +435,48 @@ describe('meeting', () => {
     expect(screen.getByRole('region', { name: 'Chosen time' }).textContent).toContain(day)
   })
 
+  const table = (...names: string[]) => ({
+    meeting: {
+      participants: names.map((name) => ({ ...paris, id: name, label: name })),
+      durationMin: 30,
+      day,
+    },
+  })
+  const seated = (): string[] => stored().meeting.participants.map(({ label }) => label)
+  const full = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
+
+  it('says that there is no room to undo a removal, and does it once there is', () => {
+    save(table(...full))
+    open('#/meeting')
+    press('Remove B')
+    fireEvent.change(screen.getByLabelText('Add a participant'), {
+      target: { value: 'Asia/Tokyo' },
+    })
+    press('Undo')
+    pass(200)
+    expect(seated()).toEqual(['A', 'C', 'D', 'E', 'F', 'G', 'H', ''])
+    expect(screen.getByText(/room for 8 people/)).toBeTruthy()
+
+    press('Remove Tokyo')
+    press('Undo')
+    pass(200)
+    expect(seated()).toEqual(full)
+  })
+
+  it('keeps a ninth person two tabs came to, and makes no link nobody can open', () => {
+    save(table(...full, 'I'))
+    open('#/meeting')
+    pass(200)
+    expect(seated()).toEqual([...full, 'I'])
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Best times' })).getAllByRole('button')[0]!,
+    )
+    press('Copy link')
+
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled()
+    expect(screen.getByText(/A link holds 8 people at most/)).toBeTruthy()
+  })
+
   it('opens a shared time on its own day', () => {
     const atMs = Date.UTC(2026, 5, 10, 8, 0)
     open(`#/meeting/${encodeMeeting({ v: 1, participants: [paris], durationMin: 30, atMs })}`)
