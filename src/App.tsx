@@ -78,6 +78,8 @@ function Shell() {
     const onKey = (event: KeyboardEvent): void => {
       const shortcut = shortcutFor(event)
       if (shortcut === null) return
+      // A ringing alarm puts the page out of reach, and so its shortcuts.
+      if (document.querySelector('[aria-modal="true"]') !== null) return
       switch (shortcut.kind) {
         case 'navigate':
           navigate(shortcut.route)

@@ -145,7 +145,7 @@ function AlarmRow({ alarm, now }: { alarm: AlarmItem; now: number }) {
     const days = alarm.days.includes(day)
       ? alarm.days.filter((candidate) => candidate !== day)
       : [...alarm.days, day].sort((a, b) => a - b)
-    dispatch({ type: 'alarm/setDays', id: alarm.id, days, now: Date.now() })
+    dispatch({ type: 'alarm/setDays', id: alarm.id, days, now })
   }
 
   return (
@@ -201,7 +201,7 @@ function AlarmRow({ alarm, now }: { alarm: AlarmItem; now: number }) {
           // Not just the time: that is the row's label and the readout too,
           // and it never said what the control does.
           aria-label={`Enable alarm ${alarm.time}`}
-          onClick={() => dispatch({ type: 'alarm/toggle', id: alarm.id, now: Date.now() })}
+          onClick={() => dispatch({ type: 'alarm/toggle', id: alarm.id, now })}
           className="touch-target h-6 w-11 rounded-full border transition-colors"
           style={{
             borderColor: alarm.enabled ? 'var(--accent)' : 'var(--line)',

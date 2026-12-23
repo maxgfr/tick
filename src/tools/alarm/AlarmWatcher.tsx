@@ -71,8 +71,6 @@ export function AlarmWatcher() {
       ref={dialog}
       role="alertdialog"
       aria-modal="true"
-      // The page underneath is out of reach, and so are its shortcuts.
-      onKeyDown={(event) => event.nativeEvent.stopPropagation()}
       aria-label={`Alarm ${ringing.time}`}
       className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 outline-none"
       style={{ background: 'var(--surface)', color: 'var(--ink)' }}
