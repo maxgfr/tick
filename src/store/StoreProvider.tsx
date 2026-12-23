@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { todayInZone } from '../engine/meeting.ts'
+import { makeId } from '../lib/id.ts'
 import type { Action } from './actions.ts'
 import { DispatchContext, PersistedContext, StateContext, UndoContext } from './context.ts'
-import { mergeSlices } from './merge.ts'
-import { loadState, serialize, STORAGE_KEY } from './persist.ts'
+import { mergeStates, same } from './merge.ts'
+import { loadState, REVISION_KEY, serialize, STORAGE_KEY } from './persist.ts'
 import { reducer } from './reducer.ts'
 import type { AppState } from './types.ts'
-import { outdates, undoFor, type Undo } from './undo.ts'
+import { undoLabel, undone, type Undo } from './undo.ts'
 
 const localZone = (): string => {
   try {
@@ -17,9 +18,9 @@ const localZone = (): string => {
 }
 
 /** Null when there is nothing, or when the browser blocks storage altogether. */
-const read = (): string | null => {
+const read = (key = STORAGE_KEY): string | null => {
   try {
-    return localStorage.getItem(STORAGE_KEY)
+    return localStorage.getItem(key)
   } catch {
     return null
   }
@@ -44,19 +45,30 @@ const forgetPastDay = (state: AppState): AppState => {
 export function StoreProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const [boot] = useState(() => {
     const raw = read()
-    return { raw, state: forgetPastDay(loadState(raw, localZone())) }
+    const state = forgetPastDay(loadState(raw, localZone()))
+    return { raw, revision: read(REVISION_KEY), state }
   })
-  const [state, rawDispatch] = useReducer(reducer, boot.state)
+  const [state, setState] = useState(boot.state)
   const [undo, setUndo] = useState<Undo | null>(null)
   const [persisted, setPersisted] = useState(true)
 
-  const stateRef = useRef(state)
-  useEffect(() => {
-    stateRef.current = state
-  }, [state])
-
+  /** The state as of the last action, rendered or not. */
+  const latest = useRef(boot.state)
   /** What is in storage, as text and as state, as far as this tab knows. */
   const shared = useRef(boot)
+  /**
+   * The last state seen from a version that knows no revisions, at first the
+   * one this tab opened. Such a version writes over everything without looking,
+   * so its changes start from there and not from what this tab saved since.
+   */
+  const fromOlder = useRef(boot.state)
+
+  const show = useCallback((next: AppState): void => {
+    latest.current = next
+    setState(next)
+    // An offer that would bring nothing back is over.
+    setUndo((offer) => (offer !== null && same(undone(offer, next), next) ? null : offer))
+  }, [])
 
   /**
    * Takes in what another tab saved, then writes what this one changed.
@@ -67,30 +79,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
    */
   const sync = useCallback((): void => {
     const raw = read()
-    const mine = stateRef.current
-    const base = shared.current.state
-    const changed = (Object.keys(mine) as (keyof AppState)[]).some((key) => mine[key] !== base[key])
-
-    let next = mine
-    if (raw !== null && raw !== shared.current.raw) {
+    const known = shared.current
+    if (raw !== null && raw !== known.raw) {
       const theirs = loadState(raw, localZone())
-      next = mergeSlices(base, mine, theirs)
-      stateRef.current = next
-      shared.current = { raw, state: theirs }
-      rawDispatch({ type: 'state/sync', base, theirs })
-      setUndo(null)
+      const revision = read(REVISION_KEY)
+      const isOlder = revision === known.revision
+      const base = isOlder ? fromOlder.current : known.state
+      if (isOlder) fromOlder.current = theirs
+      shared.current = { raw, revision, state: theirs }
+      show(mergeStates(base, latest.current, theirs))
     }
 
-    if (!changed && raw !== null) return
+    const next = latest.current
+    if (raw !== null && same(next, shared.current.state)) return
     try {
       const text = serialize(next)
+      const revision = makeId()
+      // First, so that whoever sees the state change also sees who changed it.
+      localStorage.setItem(REVISION_KEY, revision)
+      shared.current = { ...shared.current, revision }
       localStorage.setItem(STORAGE_KEY, text)
-      shared.current = { raw: text, state: next }
+      shared.current = { raw: text, revision, state: next }
       setPersisted(true)
     } catch {
       setPersisted(false)
     }
-  }, [])
+  }, [show])
 
   useEffect(() => {
     const id = setTimeout(sync, 150)
@@ -112,13 +126,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
     }
   }, [sync])
 
-  const dispatch = useCallback((action: Action): void => {
-    const offer = undoFor(stateRef.current, action)
-    setUndo((current) => offer ?? (current !== null && outdates(action, current) ? null : current))
-    rawDispatch(action)
-  }, [])
+  const dispatch = useCallback(
+    (action: Action): void => {
+      const before = latest.current
+      const after = reducer(before, action)
+      if (after === before) return
+      show(after)
+      const label = undoLabel(before, action)
+      if (label !== null) setUndo({ label, before, after })
+      else if (action.type === 'state/clear') setUndo(null)
+    },
+    [show],
+  )
 
-  const undoValue = useMemo(() => ({ undo, dismiss: () => setUndo(null) }), [undo])
+  const undoValue = useMemo(
+    () => ({
+      undo,
+      take: () => {
+        if (undo !== null) show(undone(undo, latest.current))
+        setUndo(null)
+      },
+      dismiss: () => setUndo(null),
+    }),
+    [undo, show],
+  )
 
   return (
     <StateContext value={state}>

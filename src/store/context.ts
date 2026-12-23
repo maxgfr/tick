@@ -9,8 +9,15 @@ export const DispatchContext = createContext<React.Dispatch<Action>>(() => {})
 /** False once a save failed: the state on screen will not survive a reload. */
 export const PersistedContext = createContext(true)
 /** The last thing taken away, while it can still be put back. */
-export const UndoContext = createContext<{ undo: Undo | null; dismiss: () => void }>({
+export interface UndoOffer {
+  undo: Undo | null
+  take: () => void
+  dismiss: () => void
+}
+
+export const UndoContext = createContext<UndoOffer>({
   undo: null,
+  take: () => {},
   dismiss: () => {},
 })
 
@@ -26,6 +33,6 @@ export function usePersisted(): boolean {
   return useContext(PersistedContext)
 }
 
-export function useUndo(): { undo: Undo | null; dismiss: () => void } {
+export function useUndo(): UndoOffer {
   return useContext(UndoContext)
 }

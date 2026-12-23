@@ -1,64 +1,55 @@
 import { formatClock } from '../engine/duration.ts'
 import { cityOf } from '../engine/meeting.ts'
 import type { Action } from './actions.ts'
+import { mergeStates } from './merge.ts'
 import type { AppState } from './types.ts'
 
-/** What was just taken away, and the slices that bring it back. */
+/** What was just taken away: the state before and after, and a name for it. */
 export interface Undo {
   label: string
-  slices: Partial<AppState>
+  before: AppState
+  after: AppState
 }
 
+/** `state` without what that one action did. Everything else stays as it is. */
+export const undone = ({ before, after }: Undo, state: AppState): AppState =>
+  mergeStates(after, before, state, { yields: true })
+
 /**
- * The offer an action makes. Null for one that takes nothing away.
+ * What to call an action that takes something away. Null for any other.
  *
  * Every one of these is a single tap, often on a small cross beside the button
  * people meant to press.
  */
-export function undoFor(state: AppState, action: Action): Undo | null {
-  const { countdown, stopwatch, interval, world, meeting, alarms } = state
+export function undoLabel(state: AppState, action: Action): string | null {
+  const { countdown, meeting, alarms } = state
+  const removed = (name: string | undefined): string | null =>
+    name === undefined ? null : `Removed ${name}`
+
   switch (action.type) {
-    case 'countdown/remove': {
-      const timer = countdown.timers.find(({ id }) => id === action.id)
-      return timer === undefined ? null : { label: `Removed ${timer.label}`, slices: { countdown } }
-    }
-    case 'countdown/preset/remove': {
-      const preset = countdown.presets.find(({ id }) => id === action.id)
-      return preset === undefined
-        ? null
-        : { label: `Removed ${preset.label}`, slices: { countdown } }
-    }
+    case 'countdown/remove':
+      return removed(countdown.timers.find(({ id }) => id === action.id)?.label)
+    case 'countdown/preset/remove':
+      return removed(countdown.presets.find(({ id }) => id === action.id)?.label)
     case 'countdown/recent/remove':
-      return { label: `Forgot ${formatClock(action.durationMs)}`, slices: { countdown } }
+      return `Forgot ${formatClock(action.durationMs)}`
     case 'stopwatch/reset':
-      return { label: 'Stopwatch reset', slices: { stopwatch } }
+      return 'Stopwatch reset'
     case 'interval/reset':
-      return { label: 'Workout reset', slices: { interval } }
+      return 'Workout reset'
     case 'world/remove':
-      return { label: `Removed ${cityOf(action.zoneId)}`, slices: { world } }
+      return removed(cityOf(action.zoneId))
     case 'meeting/participant/remove': {
       const person = meeting.participants.find(({ id }) => id === action.id)
-      return person === undefined
-        ? null
-        : { label: `Removed ${person.label.trim() || cityOf(person.zoneId)}`, slices: { meeting } }
+      return removed(person && (person.label.trim() || cityOf(person.zoneId)))
     }
     case 'meeting/replace':
-      return { label: 'Your meeting was replaced', slices: { meeting } }
-    case 'alarm/remove': {
-      const alarm = alarms.alarms.find(({ id }) => id === action.id)
-      return alarm === undefined ? null : { label: `Removed ${alarm.time}`, slices: { alarms } }
-    }
+      return 'Your meeting was replaced'
+    case 'alarm/remove':
+      return removed(alarms.alarms.find(({ id }) => id === action.id)?.time)
     case 'state/replace':
-      return { label: 'Your data was replaced', slices: state }
+      return 'Your data was replaced'
     default:
       return null
   }
-}
-
-/** True when the offer would now undo more than it says. */
-export const outdates = (action: Action, undo: Undo): boolean => {
-  // The app says this one itself, whatever the user is doing.
-  if (action.type === 'countdown/fired') return false
-  const topic = action.type.split('/')[0]
-  return topic === 'state' || (topic === 'alarm' ? 'alarms' : (topic ?? '')) in undo.slices
 }

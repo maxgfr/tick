@@ -16,7 +16,6 @@ import { clampConfig } from '../engine/intervals.ts'
 import { reanchor } from '../engine/metronome.ts'
 import { makeId } from '../lib/id.ts'
 import type { Action } from './actions.ts'
-import { mergeSlices } from './merge.ts'
 import type { AppState, CountdownItem, RecentDuration } from './types.ts'
 import { DEFAULT_PRESETS } from './types.ts'
 
@@ -485,10 +484,6 @@ export function reducer(state: AppState, action: Action): AppState {
       return action.state
     case 'state/clear':
       return defaultState(action.localZone)
-    case 'state/sync':
-      return mergeSlices(action.base, state, action.theirs)
-    case 'state/restore':
-      return { ...state, ...action.slices }
 
     default:
       return state

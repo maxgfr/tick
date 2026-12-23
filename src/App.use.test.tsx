@@ -100,6 +100,80 @@ describe('two tabs', () => {
   })
 })
 
+describe('two tabs that both changed the timers', () => {
+  const bread = { id: 'b', label: 'Bread', totalMs: 600_000, endAt: NOW + 600_000 }
+  const list = (...timers: object[]) => ({ countdown: { timers, presets: [], recents: [] } })
+  const otherTabSaves = (state: object): void => {
+    save(state)
+    localStorage.setItem(`${STORAGE_KEY}:revision`, 'other')
+  }
+  const hearOfIt = (): void => {
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, newValue: '{}' }))
+    })
+  }
+  const startOne = (): void => {
+    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '1:30' } })
+    press('Start')
+  }
+
+  it('keeps the timer of each', () => {
+    open()
+    pass(200)
+    startOne()
+    otherTabSaves(withTea)
+    pass(200)
+
+    expect(labels()).toHaveLength(2)
+    expect(labels()).toContain('Tea')
+  })
+
+  it('keeps both when the other tab has an older version, which overwrites', () => {
+    open()
+    pass(200)
+    startOne()
+    pass(200)
+    // Everything that version knows, over everything, and no new revision.
+    save(withTea)
+    fireEvent(window, new Event('pagehide'))
+
+    expect(labels()).toHaveLength(2)
+    expect(labels()).toContain('Tea')
+  })
+
+  it('takes back a removal without removing what the other tab added', () => {
+    save(withTea)
+    open()
+    press('Remove')
+    pass(200)
+    otherTabSaves(list(bread))
+    hearOfIt()
+    press('Undo')
+    pass(200)
+
+    expect(labels().sort()).toEqual(['Bread', 'Tea'])
+  })
+
+  it('takes back a removal without ringing again for another timer', () => {
+    save(list(tea, { ...bread, endAt: NOW + 1_000 }))
+    open()
+    fireEvent.click(
+      within(screen.getByRole('listitem', { name: 'Timer Tea' })).getByRole('button', {
+        name: 'Remove',
+      }),
+    )
+    pass(2_000)
+    const rang = stored().countdown.timers.find(({ id }) => id === 'b')?.firedAt
+    expect(rang).toBeDefined()
+    pass(5_000)
+    press('Undo')
+    pass(200)
+
+    expect(stored().countdown.timers.find(({ id }) => id === 'b')?.firedAt).toBe(rang)
+    expect(labels()).toContain('Tea')
+  })
+})
+
 describe('importing', () => {
   it('refuses a JSON file that is not a backup', async () => {
     save(withTea)

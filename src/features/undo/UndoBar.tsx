@@ -1,14 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { Button } from '../../components/Button.tsx'
-import { useDispatch, useUndo } from '../../store/context.ts'
+import { useUndo } from '../../store/context.ts'
 
 /**
- * The way back from a removal. It stays until it is used, closed, or made
- * stale by the next change to the same thing: nobody has to be quick.
+ * The way back from a removal. It stays until it is used, closed, or left with
+ * nothing to bring back: nobody has to be quick.
  */
 export function UndoBar({ desktop }: { desktop: boolean }) {
-  const { undo, dismiss } = useUndo()
-  const dispatch = useDispatch()
+  const { undo, take, dismiss } = useUndo()
   const bar = useRef<HTMLDivElement>(null)
 
   // The button that was pressed is usually gone with what it removed, and the
@@ -33,13 +32,7 @@ export function UndoBar({ desktop }: { desktop: boolean }) {
           style={{ background: 'var(--surface)', borderColor: 'var(--accent)' }}
         >
           <p className="min-w-0 truncate text-sm">{undo.label}</p>
-          <Button
-            variant="primary"
-            onClick={() => {
-              dispatch({ type: 'state/restore', slices: undo.slices })
-              dismiss()
-            }}
-          >
+          <Button variant="primary" onClick={take}>
             Undo
           </Button>
           <Button variant="danger" ariaLabel="Close" title="Close" onClick={dismiss}>

@@ -60,7 +60,3 @@ export type Action =
     }
   | { type: 'state/replace'; state: AppState }
   | { type: 'state/clear'; localZone: string }
-  /** Another tab saved `theirs` over `base`. */
-  | { type: 'state/sync'; base: AppState; theirs: AppState }
-  /** Undo: puts back the slices as they were. */
-  | { type: 'state/restore'; slices: Partial<AppState> }

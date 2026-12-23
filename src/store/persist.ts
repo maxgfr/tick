@@ -11,6 +11,8 @@ import { isRecord, sanitize } from './sanitize.ts'
 import type { AppState } from './types.ts'
 
 export const STORAGE_KEY = 'tick:state:v1'
+/** New with every write. A version of tick that does not know it leaves it as it was. */
+export const REVISION_KEY = 'tick:state:v1:revision'
 
 export function serialize(state: AppState): string {
   return JSON.stringify(state)
