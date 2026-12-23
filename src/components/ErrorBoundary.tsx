@@ -1,5 +1,6 @@
 import { Component } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
+import { downloadText } from '../lib/io.ts'
 import { STORAGE_KEY } from '../store/persist.ts'
 
 interface Props {
@@ -39,6 +40,15 @@ export class ErrorBoundary extends Component<Props, State> {
     window.location.reload()
   }
 
+  private readonly saveCopy = (): void => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY)
+      if (raw !== null) downloadText('tick.json', raw)
+    } catch {
+      // Storage is blocked: there is nothing to save.
+    }
+  }
+
   private readonly clearData = (): void => {
     try {
       window.localStorage.removeItem(STORAGE_KEY)
@@ -76,6 +86,14 @@ export class ErrorBoundary extends Component<Props, State> {
             style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
           >
             Reload
+          </button>
+          <button
+            type="button"
+            onClick={this.saveCopy}
+            className="font-display rounded-xs border px-5 py-2.5 text-base font-semibold uppercase tracking-wide"
+            style={{ borderColor: 'var(--line)', color: 'var(--ink)' }}
+          >
+            Save a copy
           </button>
           <button
             type="button"

@@ -10,6 +10,9 @@ const SECOND = 1_000
 const MINUTE = 60_000
 const HOUR = 3_600_000
 
+/** Longer than this is a typo, and far enough out it stops being a date at all. */
+export const MAX_DURATION_MS = 1_000 * HOUR
+
 const COLON = /^(\d+):(\d{1,2})(?::(\d{1,2}))?$/
 const UNITS = /(\d+)\s*(h|m|s)(?=$|\s|\d)/gi
 

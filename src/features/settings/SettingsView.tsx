@@ -4,7 +4,7 @@ import { configureAudio, playSignal, unlockAudio } from '../../lib/audio.ts'
 import { downloadJson, readJsonFile } from '../../lib/io.ts'
 import { requestNotificationPermission } from '../../lib/notify.ts'
 import { useDispatch, useStore } from '../../store/context.ts'
-import { loadState } from '../../store/persist.ts'
+import { isBackup, loadState } from '../../store/persist.ts'
 import type { Theme } from '../../store/types.ts'
 
 const THEMES: readonly { value: Theme; label: string }[] = [
@@ -71,6 +71,7 @@ export function SettingsView() {
     if (!file) return
     void readJsonFile(file)
       .then((data) => {
+        if (!isBackup(data)) throw new Error('not a backup')
         // The same sanitizer the app boots through: an old or hand-edited
         // backup degrades slice by slice, never to a blank screen.
         dispatch({ type: 'state/replace', state: loadState(JSON.stringify(data), localZone()) })

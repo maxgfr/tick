@@ -17,7 +17,8 @@ export interface CountdownTimer {
 
 export function remainingMs(timer: CountdownTimer, now: number): number {
   if (timer.pausedRemainingMs !== undefined) return timer.pausedRemainingMs
-  if (timer.endAt !== undefined) return Math.max(0, timer.endAt - now)
+  // Capped: `now` is up to a tick old, and a fresh 1:30 must not flash 1:31.
+  if (timer.endAt !== undefined) return Math.min(timer.totalMs, Math.max(0, timer.endAt - now))
   return timer.totalMs
 }
 

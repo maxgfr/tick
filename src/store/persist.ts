@@ -7,6 +7,7 @@
  * storage degrades to defaults slice by slice, never to a blank screen.
  */
 import { defaultState } from './reducer.ts'
+import { isRecord, sanitize } from './sanitize.ts'
 import type { AppState } from './types.ts'
 
 export const STORAGE_KEY = 'tick:state:v1'
@@ -14,9 +15,6 @@ export const STORAGE_KEY = 'tick:state:v1'
 export function serialize(state: AppState): string {
   return JSON.stringify(state)
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
  * What each slice must look like before it is allowed to replace a default.
@@ -27,8 +25,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * already written to localStorage the reload did it again — a permanent white
  * screen from a file the import dialog invited the user to pick.
  *
- * These guards are deliberately shallow: enough that no view reaches into
- * undefined, never so strict that a slice from an older build is thrown away.
+ * These guards are deliberately shallow, so that a slice from an older build is
+ * never thrown away whole; `sanitize` then checks the entries one by one.
  */
 const SLICE_GUARDS: Record<Exclude<keyof AppState, 'version'>, (value: unknown) => boolean> = {
   settings: isRecord,
@@ -84,24 +82,13 @@ export function loadState(raw: string | null, localZone: string): AppState {
       }
     }
   }
-  // The first shape `recents` shipped in was a bare `number[]`. Normalising is
-  // cheap and keeps whatever the user had; dropping the slice would silently
-  // forget six durations to save four lines.
-  merged.countdown = {
-    ...merged.countdown,
-    recents: (Array.isArray(merged.countdown.recents) ? merged.countdown.recents : [])
-      .map((entry: unknown) =>
-        typeof entry === 'number'
-          ? { label: '', durationMs: entry }
-          : isRecord(entry) && typeof entry.durationMs === 'number'
-            ? {
-                label: typeof entry.label === 'string' ? entry.label : '',
-                durationMs: entry.durationMs,
-              }
-            : null,
-      )
-      .filter((entry): entry is { label: string; durationMs: number } => entry !== null),
-  }
-
-  return merged
+  return sanitize(merged, fallback)
 }
+
+/**
+ * Whether a file is worth handing to `loadState` for an import. That function
+ * answers any JSON with a usable state, which for `package.json` is the default
+ * one: importing it erased everything.
+ */
+export const isBackup = (data: unknown): boolean =>
+  isRecord(data) && SLICE_GUARDS.countdown(data.countdown) && SLICE_GUARDS.settings(data.settings)

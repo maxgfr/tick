@@ -40,12 +40,18 @@ export type Action =
   | { type: 'meeting/participant/move'; id: string; delta: number }
   | { type: 'meeting/duration'; durationMin: number }
   | { type: 'meeting/day'; day?: string }
-  | { type: 'meeting/replace'; participants: MeetingParticipant[]; durationMin: number }
-  | { type: 'alarm/add'; time: string }
+  | {
+      type: 'meeting/replace'
+      participants: MeetingParticipant[]
+      durationMin: number
+      day?: string
+    }
+  // `now`: an occurrence before the alarm was set is not one it missed.
+  | { type: 'alarm/add'; time: string; now?: number }
   | { type: 'alarm/remove'; id: string }
-  | { type: 'alarm/toggle'; id: string }
+  | { type: 'alarm/toggle'; id: string; now?: number }
   | { type: 'alarm/setTime'; id: string; time: string }
-  | { type: 'alarm/setDays'; id: string; days: number[] }
+  | { type: 'alarm/setDays'; id: string; days: number[]; now?: number }
   | { type: 'alarm/fired'; id: string; at: number }
   | { type: 'alarm/snooze'; id: string; until: number }
   | {
@@ -54,3 +60,7 @@ export type Action =
     }
   | { type: 'state/replace'; state: AppState }
   | { type: 'state/clear'; localZone: string }
+  /** Another tab saved `theirs` over `base`. */
+  | { type: 'state/sync'; base: AppState; theirs: AppState }
+  /** Undo: puts back the slices as they were. */
+  | { type: 'state/restore'; slices: Partial<AppState> }

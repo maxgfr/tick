@@ -15,7 +15,8 @@ export interface AlarmConfig {
   enabled: boolean
 }
 
-const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/
+/** 24-hour "HH:MM"; the leading zero may be missing. */
+export const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/
 
 export function nextTrigger(config: AlarmConfig, now: Date): number | null {
   if (!config.enabled) return null

@@ -31,6 +31,30 @@ export interface IntervalPreset {
   config: IntervalConfig
 }
 
+/** One phase lasts at most a day, one workout at most this many rounds. */
+const MAX_PHASE_MS = 24 * 3_600_000
+const MAX_ROUNDS = 999
+
+/**
+ * The timeline is a list with two entries per round, rebuilt on every tick by
+ * the tab title: a mistyped round count froze the page, on every visit.
+ */
+export function clampConfig(config: IntervalConfig, fallback: IntervalConfig): IntervalConfig {
+  const pick = (key: keyof IntervalConfig, min: number, max: number): number => {
+    const value: unknown = config[key]
+    return typeof value === 'number' && Number.isFinite(value)
+      ? Math.min(max, Math.max(min, value))
+      : fallback[key]
+  }
+  return {
+    prepareMs: pick('prepareMs', 0, MAX_PHASE_MS),
+    workMs: pick('workMs', 0, MAX_PHASE_MS),
+    restMs: pick('restMs', 0, MAX_PHASE_MS),
+    rounds: Math.round(pick('rounds', 1, MAX_ROUNDS)),
+    cooldownMs: pick('cooldownMs', 0, MAX_PHASE_MS),
+  }
+}
+
 export function buildTimeline(config: IntervalConfig): Phase[] {
   const phases: Phase[] = []
   let cursor = 0

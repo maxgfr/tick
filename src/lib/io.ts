@@ -3,13 +3,20 @@
  * answer to "how do I move my timers to another device".
  */
 export function downloadJson(filename: string, data: unknown): void {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  downloadText(filename, JSON.stringify(data, null, 2))
+}
+
+export function downloadText(filename: string, text: string): void {
+  const blob = new Blob([text], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = filename
+  document.body.append(anchor)
   anchor.click()
-  URL.revokeObjectURL(url)
+  anchor.remove()
+  // Not at once: Safari starts the download after this function returns.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 export function readJsonFile(file: File): Promise<unknown> {

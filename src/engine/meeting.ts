@@ -77,6 +77,8 @@ const parseDay = (day: string): { year: number; month: number; day: number } | n
   return { year, month, day: date }
 }
 
+export const isDay = (day: string): boolean => parseDay(day) !== null
+
 /** "YYYY-MM-DD" for the civil today in a zone. */
 export function todayInZone(zoneId: string, nowMs: number): string {
   return dayOf(zonedParts(zoneId, new Date(nowMs)))
@@ -376,6 +378,9 @@ export function encodeMeeting(payload: MeetingPayload): string {
     .replaceAll('=', '')
 }
 
+/** 9999-12-31: past it, `Date` runs out before the meeting ends. */
+const LAST_INSTANT = Date.UTC(9999, 11, 31)
+
 const inRange = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 
@@ -395,7 +400,7 @@ export function decodeMeeting(encoded: string): MeetingPayload | null {
   const data = parsed as Record<string, unknown>
   if (data.v !== 1) return null
   if (!inRange(data.d, 5, 480)) return null
-  if (data.a !== undefined && !inRange(data.a, 0, 8.64e15)) return null
+  if (data.a !== undefined && !inRange(data.a, 0, LAST_INSTANT)) return null
   if (!Array.isArray(data.p) || data.p.length === 0 || data.p.length > MAX_PARTICIPANTS) return null
 
   const participants: MeetingParticipant[] = []

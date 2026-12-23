@@ -12,9 +12,11 @@ import {
   MAX_PARTICIPANTS,
   type MeetingParticipant,
 } from '../engine/meeting.ts'
+import { clampConfig } from '../engine/intervals.ts'
 import { reanchor } from '../engine/metronome.ts'
 import { makeId } from '../lib/id.ts'
 import type { Action } from './actions.ts'
+import { mergeSlices } from './merge.ts'
 import type { AppState, CountdownItem, RecentDuration } from './types.ts'
 import { DEFAULT_PRESETS } from './types.ts'
 
@@ -69,6 +71,10 @@ const omit = <T extends object, K extends keyof T>(object: T, ...keys: K[]): Omi
 /** A finite number pulled into range; anything else keeps the old value. */
 const clamped = (value: number | undefined, min: number, max: number, fallback: number): number =>
   value === undefined || !Number.isFinite(value) ? fallback : Math.min(max, Math.max(min, value))
+
+/** Occurrences up to `now` do not count for an alarm set, or set again, at `now`. */
+const fromNow = (now: number | undefined): { lastRangAt?: number } =>
+  now === undefined ? {} : { lastRangAt: now }
 
 /** Newest first, no repeats, six deep — enough to be useful, short enough to scan. */
 const RECENTS = 6
@@ -236,7 +242,13 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, stopwatch: { accumulatedMs: 0, laps: [] } }
 
     case 'interval/config':
-      return { ...state, interval: { ...state.interval, config: action.config } }
+      return {
+        ...state,
+        interval: {
+          ...state.interval,
+          config: clampConfig(action.config, state.interval.config),
+        },
+      }
     case 'interval/start':
       return {
         ...state,
@@ -368,6 +380,7 @@ export function reducer(state: AppState, action: Action): AppState {
           id: makeId(),
         })),
         durationMin: action.durationMin,
+        ...(action.day === undefined ? {} : { day: action.day }),
       }))
 
     case 'world/add':
@@ -396,7 +409,7 @@ export function reducer(state: AppState, action: Action): AppState {
         alarms: {
           alarms: [
             ...state.alarms.alarms,
-            { id: makeId(), time: action.time, days: [], enabled: true },
+            { id: makeId(), time: action.time, days: [], enabled: true, ...fromNow(action.now) },
           ],
         },
       }
@@ -410,7 +423,13 @@ export function reducer(state: AppState, action: Action): AppState {
         ...state,
         alarms: {
           alarms: state.alarms.alarms.map((alarm) =>
-            alarm.id === action.id ? { ...alarm, enabled: !alarm.enabled } : alarm,
+            alarm.id === action.id
+              ? {
+                  ...(alarm.enabled ? alarm : omit(alarm, 'snoozedUntil')),
+                  enabled: !alarm.enabled,
+                  ...(alarm.enabled ? {} : fromNow(action.now)),
+                }
+              : alarm,
           ),
         },
       }
@@ -450,7 +469,9 @@ export function reducer(state: AppState, action: Action): AppState {
         ...state,
         alarms: {
           alarms: state.alarms.alarms.map((alarm) =>
-            alarm.id === action.id ? { ...alarm, days: action.days } : alarm,
+            alarm.id === action.id
+              ? { ...alarm, days: action.days, ...fromNow(action.now) }
+              : alarm,
           ),
         },
       }
@@ -464,6 +485,10 @@ export function reducer(state: AppState, action: Action): AppState {
       return action.state
     case 'state/clear':
       return defaultState(action.localZone)
+    case 'state/sync':
+      return mergeSlices(action.base, state, action.theirs)
+    case 'state/restore':
+      return { ...state, ...action.slices }
 
     default:
       return state

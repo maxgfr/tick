@@ -18,8 +18,13 @@ export interface ZonedParts {
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-const formatter = (timeZone: string): Intl.DateTimeFormat =>
-  new Intl.DateTimeFormat('en-US', {
+/** Building one is slow, and a meeting grid reads a zone a thousand times. */
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+const formatter = (timeZone: string): Intl.DateTimeFormat => {
+  const known = formatters.get(timeZone)
+  if (known !== undefined) return known
+  const made = new Intl.DateTimeFormat('en-US', {
     timeZone,
     hour12: false,
     year: 'numeric',
@@ -30,6 +35,9 @@ const formatter = (timeZone: string): Intl.DateTimeFormat =>
     second: '2-digit',
     weekday: 'short',
   })
+  formatters.set(timeZone, made)
+  return made
+}
 
 export function zonedParts(timeZone: string, date: Date): ZonedParts {
   const parts = formatter(timeZone).formatToParts(date)
