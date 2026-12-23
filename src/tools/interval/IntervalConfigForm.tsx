@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { IntervalConfig } from '../../engine/intervals.ts'
 
 interface IntervalConfigFormProps {
@@ -39,20 +40,42 @@ export function IntervalConfigForm({ config, onChange }: IntervalConfigFormProps
       {FIELDS.map(({ key, label, kind }) => (
         <label key={key} className="flex flex-col gap-1 text-sm" style={{ color: 'var(--ink-2)' }}>
           {label}
-          <input
-            type="number"
+          <NumberField
             min={key === 'rounds' ? 1 : 0}
-            className="tnum w-20 rounded-md border px-2 py-1.5"
-            style={{
-              borderColor: 'var(--line)',
-              background: 'var(--surface)',
-              color: 'var(--ink)',
-            }}
             value={key === 'rounds' ? config[key] : config[key] / 1_000}
-            onChange={(event) => update(key, kind, event.target.value)}
+            onChange={(raw) => update(key, kind, raw)}
           />
         </label>
       ))}
     </fieldset>
+  )
+}
+
+/** Shows what is being typed, an empty field included, until it is left. */
+function NumberField({
+  min,
+  value,
+  onChange,
+}: {
+  min: number
+  value: number
+  onChange: (raw: string) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={min}
+      className="tnum w-20 rounded-md border px-2 py-1.5"
+      style={{ borderColor: 'var(--line)', background: 'var(--surface)', color: 'var(--ink)' }}
+      value={draft ?? value}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        onChange(event.target.value)
+      }}
+      onBlur={() => setDraft(null)}
+    />
   )
 }

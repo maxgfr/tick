@@ -1,0 +1,340 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from './App.tsx'
+import { decodeMeeting, encodeMeeting } from './engine/meeting.ts'
+import { STORAGE_KEY } from './store/persist.ts'
+import { defaultState } from './store/reducer.ts'
+import type { AppState } from './store/types.ts'
+
+/** What a person does with the whole app, and must not lose doing it. */
+
+// A Wednesday morning.
+const NOW = new Date(2026, 4, 6, 9, 0).getTime()
+
+const save = (state: object): void => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...defaultState('UTC'), ...state }))
+}
+const stored = (): AppState => JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as AppState
+const open = (hash = ''): void => {
+  window.location.hash = hash
+  render(<App />)
+}
+const go = (hash: string): void => {
+  act(() => {
+    window.location.hash = hash
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  })
+}
+const pass = (ms: number): void => {
+  act(() => {
+    vi.advanceTimersByTime(ms)
+  })
+}
+const press = (name: string | RegExp): void => {
+  fireEvent.click(screen.getByRole('button', { name }))
+}
+const importFile = async (contents: unknown): Promise<void> => {
+  const file = new File([JSON.stringify(contents)], 'file.json', { type: 'application/json' })
+  vi.useRealTimers()
+  fireEvent.change(screen.getByLabelText('Import a backup file', { selector: 'input' }), {
+    target: { files: [file] },
+  })
+  await act(() => new Promise((done) => setTimeout(done, 300)))
+}
+
+const tea = { id: 't', label: 'Tea', totalMs: 600_000, endAt: NOW + 600_000 }
+const withTea = { countdown: { timers: [tea], presets: [], recents: [] } }
+const labels = (): string[] => stored().countdown.timers.map((timer) => timer.label)
+
+beforeEach(() => {
+  localStorage.clear()
+  window.location.hash = ''
+  vi.useFakeTimers()
+  vi.setSystemTime(NOW)
+  Object.assign(navigator, { clipboard: { writeText: vi.fn(() => Promise.resolve()) } })
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  window.location.hash = ''
+})
+
+describe('two tabs', () => {
+  it('closes without writing over what the other tab saved', () => {
+    open()
+    pass(200)
+    save(withTea)
+    fireEvent(window, new Event('pagehide'))
+
+    expect(labels()).toEqual(['Tea'])
+  })
+
+  it('shows what the other tab saved', () => {
+    open()
+    pass(200)
+    save(withTea)
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: STORAGE_KEY,
+          newValue: localStorage.getItem(STORAGE_KEY),
+        }),
+      )
+    })
+
+    expect(screen.getByRole('listitem', { name: 'Timer Tea' })).toBeTruthy()
+  })
+
+  it('saves its own change beside the one of the other tab', () => {
+    open('#/stopwatch')
+    pass(200)
+    save(withTea)
+    press('Start')
+    pass(200)
+
+    expect(labels()).toEqual(['Tea'])
+    expect(stored().stopwatch.runningSince).toBe(NOW + 200)
+  })
+})
+
+describe('importing', () => {
+  it('refuses a JSON file that is not a backup', async () => {
+    save(withTea)
+    open('#/settings')
+    await importFile({ name: 'x', version: '1.0.0' })
+
+    expect(labels()).toEqual(['Tea'])
+    expect(screen.getByText('That file is not a tick backup.')).toBeTruthy()
+  })
+
+  it('can be undone', async () => {
+    save(withTea)
+    open('#/settings')
+    await importFile(defaultState('UTC'))
+    expect(labels()).toEqual([])
+    press('Undo')
+    await act(() => new Promise((done) => setTimeout(done, 300)))
+
+    expect(labels()).toEqual(['Tea'])
+  })
+})
+
+describe('taking back a removal', () => {
+  it('brings a timer back', () => {
+    save(withTea)
+    open()
+    press('Remove')
+    expect(screen.queryByRole('listitem', { name: 'Timer Tea' })).toBeNull()
+    press('Undo')
+
+    expect(screen.getByRole('listitem', { name: 'Timer Tea' })).toBeTruthy()
+  })
+
+  it('brings the laps back after a reset', () => {
+    save({ stopwatch: { accumulatedMs: 9_000, laps: [4_000, 9_000] } })
+    open('#/stopwatch')
+    press('Reset')
+    expect(screen.queryByRole('list', { name: 'Laps' })).toBeNull()
+    press('Undo')
+
+    expect(
+      within(screen.getByRole('list', { name: 'Laps' })).getAllByRole('listitem'),
+    ).toHaveLength(2)
+  })
+})
+
+describe('one damaged entry', () => {
+  it.each([
+    [
+      'a city the browser does not know',
+      '#/world',
+      { world: { zoneIds: ['Mars/Olympus', 'UTC'] } },
+    ],
+    ['an empty timer', '#/', { countdown: { timers: [null, tea], presets: [null], recents: [] } }],
+    [
+      'an alarm without a time',
+      '#/',
+      { alarms: { alarms: [{ id: 'a', time: 7, enabled: true }] } },
+    ],
+    [
+      'a person in no known place',
+      '#/meeting',
+      { meeting: { participants: [{}], durationMin: 30 } },
+    ],
+  ])('does not take the app down: %s', (_, hash, state) => {
+    save(state)
+    expect(() => open(hash)).not.toThrow()
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy()
+  })
+})
+
+describe('alarms', () => {
+  const add = (time: string): void => {
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: time } })
+    press('Add alarm')
+    pass(300)
+  }
+
+  it('does not ring at once, nor count as missed, when set after its time', () => {
+    open('#/alarm')
+    add('08:55')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    add('07:00')
+    expect(screen.queryByText('Missed')).toBeNull()
+  })
+
+  it('reads a time typed on a keypad without a colon', () => {
+    open('#/alarm')
+    add('0730')
+    expect(stored().alarms.alarms.map((alarm) => alarm.time)).toEqual(['07:30'])
+  })
+
+  it('turns notifications on, not only the permission', async () => {
+    vi.spyOn(Notification, 'requestPermission').mockResolvedValue('granted')
+    open('#/alarm')
+    press('Enable notifications')
+    await act(async () => {})
+    pass(200)
+
+    expect(stored().settings.notifications).toBe(true)
+  })
+
+  it('takes the keyboard while it rings', () => {
+    save({ alarms: { alarms: [{ id: 'a', time: '08:59', days: [], enabled: true }] } })
+    open()
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog.contains(document.activeElement)).toBe(true)
+
+    fireEvent.keyDown(document.activeElement!, { key: '2' })
+    expect(window.location.hash).toBe('')
+  })
+})
+
+describe('intervals', () => {
+  it('keeps beeping on another screen', () => {
+    const tone = vi.spyOn(AudioContext.prototype, 'createOscillator')
+    open('#/interval')
+    press('Start')
+    fireEvent.pointerDown(window)
+    pass(500)
+    go('#/stopwatch')
+    tone.mockClear()
+    pass(10_500)
+
+    expect(tone).toHaveBeenCalled()
+  })
+
+  it('lets a number be emptied and typed again', () => {
+    open('#/interval')
+    const work = screen.getByLabelText<HTMLInputElement>('Work')
+    fireEvent.change(work, { target: { value: '' } })
+    expect(work.value).toBe('')
+    fireEvent.change(work, { target: { value: '45' } })
+    fireEvent.blur(work)
+
+    expect(work.value).toBe('45')
+  })
+
+  it('does not accept thousands of rounds, which froze every visit', () => {
+    open('#/interval')
+    fireEvent.change(screen.getByLabelText('Rounds'), { target: { value: '5000' } })
+    pass(200)
+
+    expect(stored().interval.config.rounds).toBe(999)
+  })
+})
+
+describe('meeting', () => {
+  const day = '2026-05-06'
+  const paris = { id: 'a', label: 'Ana', zoneId: 'Europe/Paris', startMin: 540, endMin: 1020 }
+
+  it('lets the end of the day be typed one digit at a time', () => {
+    open('#/meeting')
+    const until = screen.getByLabelText<HTMLInputElement>(/^Working until/)
+    fireEvent.change(until, { target: { value: '01:00' } })
+    expect(until.value).toBe('01:00')
+    fireEvent.change(until, { target: { value: '18:00' } })
+    fireEvent.blur(until)
+
+    expect(until.value).toBe('18:00')
+  })
+
+  it('names the day of the chosen time, whatever day is shown', () => {
+    save({ meeting: { participants: [paris], durationMin: 30, day } })
+    open('#/meeting')
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Best times' })).getAllByRole('button')[0]!,
+    )
+    press('Next day')
+
+    expect(screen.getByRole('region', { name: 'Chosen time' }).textContent).toContain(day)
+  })
+
+  it('opens a shared time on its own day', () => {
+    const atMs = Date.UTC(2026, 5, 10, 8, 0)
+    open(`#/meeting/${encodeMeeting({ v: 1, participants: [paris], durationMin: 30, atMs })}`)
+    press('Load it')
+
+    expect(screen.getByText('Wednesday 2026-06-10', { selector: 'p.tnum' })).toBeTruthy()
+  })
+
+  it('refuses a shared time after which there are no dates', () => {
+    const payload = encodeMeeting({ v: 1, participants: [paris], durationMin: 30, atMs: 8.64e15 })
+    expect(decodeMeeting(payload)).toBeNull()
+  })
+
+  it('starts from today, not from a day picked in an earlier visit', () => {
+    save({ meeting: { participants: [paris], durationMin: 30, day: '2026-05-01' } })
+    open('#/meeting')
+
+    expect(screen.queryByText(/2026-05-01/)).toBeNull()
+  })
+
+  it('does not say copied when the browser refused', async () => {
+    Object.assign(navigator, { clipboard: { writeText: () => Promise.reject(new Error('no')) } })
+    save({ meeting: { participants: [paris], durationMin: 30, day } })
+    open('#/meeting')
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Best times' })).getAllByRole('button')[0]!,
+    )
+    press('Copy summary')
+    await act(async () => {})
+
+    expect(screen.queryByText('Summary copied.')).toBeNull()
+  })
+})
+
+describe('what the figures say', () => {
+  it('starts a 1:30 timer at 1:30', () => {
+    open()
+    vi.setSystemTime(NOW + 200)
+    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '1:30' } })
+    press('Start')
+
+    const card = within(screen.getByRole('list', { name: 'Running timers' }))
+    expect(card.getByText('1:30')).toBeTruthy()
+  })
+
+  it('starts the stopwatch at zero, not below', () => {
+    open('#/stopwatch')
+    vi.setSystemTime(NOW + 5_000)
+    press('Start')
+
+    expect(screen.getByLabelText('Stopwatch').textContent).not.toContain('-')
+  })
+
+  it('gives the exact distance to a city on a quarter hour', () => {
+    save({ world: { zoneIds: ['Asia/Kathmandu'] } })
+    open('#/world')
+    expect(screen.getByText(/\.(25|75)h/)).toBeTruthy()
+  })
+
+  it('says when the sound is off, and turns it on', () => {
+    open()
+    fireEvent.keyDown(window, { key: 'm' })
+    press('Turn sound on')
+    pass(200)
+
+    expect(stored().settings.sound).toBe(true)
+  })
+})

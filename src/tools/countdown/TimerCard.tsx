@@ -1,5 +1,6 @@
 import { Button } from '../../components/Button.tsx'
 import { Readout } from '../../components/Readout.tsx'
+import { fitReadout } from '../../components/fitReadout.ts'
 import { Gauge } from '../../components/Gauge.tsx'
 import { formatClock, formatHuman } from '../../engine/duration.ts'
 import { isDone, progress, remainingMs } from '../../engine/countdown.ts'
@@ -44,16 +45,25 @@ export function TimerCard({ id }: { id: string }) {
       <div className="flex items-center gap-4">
         <div className="min-w-0 flex-1">
           <p
-            className="font-display truncate text-sm font-semibold uppercase tracking-wide"
+            className="font-display text-sm wrap-anywhere font-semibold uppercase tracking-wide"
             style={{ color: 'var(--ink-2)' }}
           >
             {timer.label}
           </p>
-          <p className="py-1 text-4xl" style={{ color: done ? 'var(--accent)' : 'var(--ink)' }}>
+          <p
+            className="py-1"
+            style={{
+              color: done ? 'var(--accent)' : 'var(--ink)',
+              fontSize: fitReadout(formatClock(remaining), '2.25rem', '12.5rem'),
+            }}
+          >
             <Readout text={formatClock(remaining)} live={done} />
           </p>
           {done && (
-            <p className="text-xs" style={{ color: ringing ? 'var(--accent)' : 'var(--ink-3)' }}>
+            <p
+              className="text-xs"
+              style={{ color: ringing ? 'var(--accent-strong)' : 'var(--ink-3)' }}
+            >
               {ringing ? "Ringing — time's up" : `Done — ${formatHuman(timer.totalMs)} elapsed`}
             </p>
           )}

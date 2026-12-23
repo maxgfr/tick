@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Button } from '../../components/Button.tsx'
+import { fitReadout } from '../../components/fitReadout.ts'
 import { Readout } from '../../components/Readout.tsx'
 import { formatClock } from '../../engine/duration.ts'
 import { useRafNow } from '../../hooks/useRafNow.ts'
@@ -20,7 +21,9 @@ export function StopwatchView() {
   const runningSince = stopwatch.runningSince
   const running = runningSince !== undefined
   const now = useRafNow(running)
-  const elapsed = stopwatch.accumulatedMs + (runningSince !== undefined ? now - runningSince : 0)
+  // `now` is a frame old on the tap that starts it, which read as "-0:07.3".
+  const elapsed =
+    stopwatch.accumulatedMs + (runningSince !== undefined ? Math.max(0, now - runningSince) : 0)
 
   useEffect(() => {
     const unlock = (): void => unlockAudio()
@@ -39,8 +42,13 @@ export function StopwatchView() {
     <div className="flex flex-col items-center gap-8 py-4">
       <output
         aria-label="Stopwatch"
-        className="text-6xl sm:text-8xl"
-        style={{ color: 'var(--ink)' }}
+        style={{
+          color: 'var(--ink)',
+          fontSize: fitReadout(
+            formatClock(elapsed, { tenths: true }),
+            'clamp(3.75rem, 12vw, 6rem)',
+          ),
+        }}
       >
         <Readout text={formatClock(elapsed, { tenths: true })} />
       </output>

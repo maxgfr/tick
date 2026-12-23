@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Button } from '../../components/Button.tsx'
 import { cityOf, MAX_PARTICIPANTS, type MeetingParticipant } from '../../engine/meeting.ts'
 import { CURATED_ZONES } from '../../engine/timezones.ts'
@@ -37,14 +38,14 @@ export function ParticipantList({ participants }: { participants: readonly Meeti
               {index === 0 && (
                 <span
                   className="font-display text-xs font-semibold tracking-wide uppercase"
-                  style={{ color: 'var(--accent)' }}
+                  style={{ color: 'var(--accent-strong)' }}
                 >
                   Anchor
                 </span>
               )}
 
               <label
-                className="flex min-w-0 flex-1 flex-col text-xs"
+                className="flex min-w-32 flex-1 flex-col text-xs"
                 style={{ color: 'var(--ink-3)' }}
               >
                 <span className="sr-only">Name for {cityOf(participant.zoneId)}</span>
@@ -101,42 +102,30 @@ export function ParticipantList({ participants }: { participants: readonly Meeti
               </label>
 
               <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--ink-3)' }}>
-                <input
-                  type="time"
-                  step={1800}
-                  value={hhmm(participant.startMin)}
-                  aria-label={`Working from, for ${name}`}
-                  onChange={(event) => {
-                    const startMin = minutesOf(event.target.value)
-                    if (startMin === null) return
+                <HoursField
+                  label={`Working from, for ${name}`}
+                  minutes={participant.startMin}
+                  onChange={(startMin) =>
                     dispatch({
                       type: 'meeting/participant/hours',
                       id: participant.id,
                       startMin,
                       endMin: participant.endMin,
                     })
-                  }}
-                  className="tnum rounded-xs border bg-transparent px-2 py-1.5 text-sm"
-                  style={{ borderColor: 'var(--line)', color: 'var(--ink)' }}
+                  }
                 />
                 <span aria-hidden="true">–</span>
-                <input
-                  type="time"
-                  step={1800}
-                  value={hhmm(participant.endMin)}
-                  aria-label={`Working until, for ${name}`}
-                  onChange={(event) => {
-                    const endMin = minutesOf(event.target.value)
-                    if (endMin === null) return
+                <HoursField
+                  label={`Working until, for ${name}`}
+                  minutes={participant.endMin}
+                  onChange={(endMin) =>
                     dispatch({
                       type: 'meeting/participant/hours',
                       id: participant.id,
                       startMin: participant.startMin,
                       endMin,
                     })
-                  }}
-                  className="tnum rounded-xs border bg-transparent px-2 py-1.5 text-sm"
-                  style={{ borderColor: 'var(--line)', color: 'var(--ink)' }}
+                  }
                 />
               </span>
 
@@ -204,5 +193,39 @@ export function ParticipantList({ participants }: { participants: readonly Meeti
         </select>
       </label>
     </div>
+  )
+}
+
+/**
+ * Typing "18" into an hour goes through "01", which is before the start and
+ * refused by the reducer — so the field was put back at every key. It keeps
+ * what is typed until it is left.
+ */
+function HoursField({
+  label,
+  minutes,
+  onChange,
+}: {
+  label: string
+  minutes: number
+  onChange: (minutes: number) => void
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+
+  return (
+    <input
+      type="time"
+      step={1800}
+      value={draft ?? hhmm(minutes)}
+      aria-label={label}
+      onChange={(event) => {
+        setDraft(event.target.value)
+        const typed = minutesOf(event.target.value)
+        if (typed !== null) onChange(typed)
+      }}
+      onBlur={() => setDraft(null)}
+      className="tnum rounded-xs border bg-transparent px-2 py-1.5 text-sm"
+      style={{ borderColor: 'var(--line)', color: 'var(--ink)' }}
+    />
   )
 }

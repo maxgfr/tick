@@ -26,7 +26,8 @@ const offsetLabel = (deltaMs: number): string => {
   if (deltaMs === 0) return 'same time as you'
   const hours = deltaMs / 3_600_000
   const sign = hours > 0 ? '+' : '−'
-  const text = Math.abs(hours) % 1 === 0 ? `${Math.abs(hours)}h` : `${Math.abs(hours).toFixed(1)}h`
+  // Two decimals: Kathmandu is at a quarter past everyone else's half.
+  const text = `${Number(Math.abs(hours).toFixed(2))}h`
   return `${sign}${text}`
 }
 
@@ -85,13 +86,13 @@ export function WorldClockView() {
           return (
             <li
               key={zoneId}
-              className="flex items-center gap-4 rounded-xs border p-4"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xs border p-4"
               style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}
             >
               <span title={isDay ? 'Daytime' : 'Night'} className="text-xl" aria-hidden="true">
                 {isDay ? '☀' : '☾'}
               </span>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-28 flex-1">
                 <p className="font-medium" style={{ color: 'var(--ink)' }}>
                   {city}
                 </p>
@@ -102,7 +103,7 @@ export function WorldClockView() {
               <p className="text-3xl" style={{ color: 'var(--ink)' }}>
                 <Readout text={time} />
               </p>
-              <div className="flex shrink-0 gap-1">
+              <div className="ml-auto flex shrink-0 gap-1">
                 <Button
                   ariaLabel={`Move ${city} up`}
                   title={`Move ${city} up`}

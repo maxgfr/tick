@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { routeToHash } from '../app/router.ts'
 import type { RouteName } from '../app/router.ts'
+import { useDialogFocus } from '../hooks/useDialogFocus.ts'
 import { CHROME, PRIMARY_TOOLS, SECONDARY_TOOLS, toolById } from '../app/tools.ts'
 
 // `min-w-0` is load-bearing: without it a flex child refuses to shrink below
@@ -89,6 +90,7 @@ export function MobileNav({ route }: { route: RouteName }) {
 }
 
 function MoreSheet({ route, onClose }: { route: RouteName; onClose: () => void }) {
+  const sheet = useDialogFocus<HTMLDivElement>()
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') onClose()
@@ -98,7 +100,7 @@ function MoreSheet({ route, onClose }: { route: RouteName; onClose: () => void }
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col justify-end">
+    <div ref={sheet} className="fixed inset-0 z-30 flex flex-col justify-end outline-none">
       <button
         type="button"
         aria-label="Close"
@@ -120,7 +122,7 @@ function MoreSheet({ route, onClose }: { route: RouteName; onClose: () => void }
                 aria-current={route === item.id ? 'page' : undefined}
                 onClick={onClose}
                 className={`font-display flex min-h-14 items-center gap-3 rounded-xs border px-3 text-sm font-semibold uppercase tracking-wide ${
-                  route === item.id ? 'text-[var(--accent)]' : 'text-[var(--ink)]'
+                  route === item.id ? 'text-[var(--accent-strong)]' : 'text-[var(--ink)]'
                 }`}
                 style={{ borderColor: route === item.id ? 'var(--accent)' : 'var(--line)' }}
               >

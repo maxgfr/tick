@@ -29,10 +29,17 @@ export async function requestNotificationPermission(): Promise<
 /** Fire and forget: a failed notification is never a failed timer. */
 export function fireNotification(title: string, body: string): void {
   if (!notificationsSupported() || window.Notification.permission !== 'granted') return
+  // The tag is the title: two open tabs announce the same thing once.
+  const options = { body, silent: false, tag: title }
   try {
-    new window.Notification(title, { body, silent: false })
+    const notification = new window.Notification(title, options)
+    notification.onclick = () => window.focus()
   } catch {
-    // Some platforms (installed PWAs) route through a service worker; the
+    // Android only shows notifications sent through the service worker. The
     // overlay and the beep carry the message either way.
+    void navigator.serviceWorker
+      ?.getRegistration()
+      .then((registration) => registration?.showNotification(title, options))
+      .catch(() => {})
   }
 }

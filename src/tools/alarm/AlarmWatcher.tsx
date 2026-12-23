@@ -2,10 +2,12 @@ import { useEffect, useRef } from 'react'
 import { Button } from '../../components/Button.tsx'
 import { Readout } from '../../components/Readout.tsx'
 import { lastTrigger } from '../../engine/alarm.ts'
+import { useDialogFocus } from '../../hooks/useDialogFocus.ts'
 import { useNow } from '../../hooks/useNow.tsx'
 import { playSignal, unlockAudio } from '../../lib/audio.ts'
 import { fireNotification } from '../../lib/notify.ts'
 import { useDispatch, useStore } from '../../store/context.ts'
+import { fitReadout } from '../../components/fitReadout.ts'
 import { SNOOZE_MS, ringingAlarm } from './ringing.ts'
 
 /**
@@ -55,6 +57,8 @@ export function AlarmWatcher() {
     return () => window.clearInterval(id)
   }, [isRinging])
 
+  const dialog = useDialogFocus<HTMLDivElement>(isRinging)
+
   if (!isRinging || ringing === undefined) return null
 
   const dismiss = (): void => {
@@ -64,9 +68,13 @@ export function AlarmWatcher() {
 
   return (
     <div
+      ref={dialog}
       role="alertdialog"
+      aria-modal="true"
+      // The page underneath is out of reach, and so are its shortcuts.
+      onKeyDown={(event) => event.nativeEvent.stopPropagation()}
       aria-label={`Alarm ${ringing.time}`}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 outline-none"
       style={{ background: 'var(--surface)', color: 'var(--ink)' }}
     >
       <p
@@ -75,7 +83,7 @@ export function AlarmWatcher() {
       >
         tick · alarm
       </p>
-      <p className="text-8xl" style={{ color: 'var(--accent)' }}>
+      <p style={{ color: 'var(--accent)', fontSize: fitReadout(ringing.time, '6rem') }}>
         <Readout text={ringing.time} live />
       </p>
       <div className="flex gap-3">

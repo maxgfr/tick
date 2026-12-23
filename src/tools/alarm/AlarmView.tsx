@@ -9,7 +9,14 @@ import { requestNotificationPermission } from '../../lib/notify.ts'
 import { useDispatch, useStore } from '../../store/context.ts'
 import type { AlarmItem } from '../../store/types.ts'
 
-const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/
+/** "7:30", "07.30", "0730" — a phone's digit keypad has no colon to offer. */
+const TIME = /^([01]?\d|2[0-3])[:.h ]?([0-5]\d)$/i
+
+const readTime = (text: string): string | null => {
+  const match = TIME.exec(text.trim())
+  return match === null ? null : `${match[1]!.padStart(2, '0')}:${match[2]!}`
+}
+
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const CATCH_UP_MS = 15 * 60_000
 const MISSED_WINDOW_MS = 24 * 60 * 60_000
@@ -30,16 +37,21 @@ export function AlarmView() {
   const [permissionNote, setPermissionNote] = useState('')
 
   const add = (): void => {
-    if (!TIME.test(timeText)) {
+    const time = readTime(timeText)
+    if (time === null) {
       setTimeError(BAD_TIME)
       return
     }
     setTimeError('')
-    dispatch({ type: 'alarm/add', time: timeText })
+    dispatch({ type: 'alarm/add', time, now: Date.now() })
   }
 
   const enableNotifications = (): void => {
     void requestNotificationPermission().then((permission) => {
+      // The permission alone changes nothing: the watchers ask the setting.
+      if (permission === 'granted') {
+        dispatch({ type: 'settings/set', patch: { notifications: true } })
+      }
       setPermissionNote(
         permission === 'granted'
           ? 'Notifications are on.'
@@ -133,7 +145,7 @@ function AlarmRow({ alarm, now }: { alarm: AlarmItem; now: number }) {
     const days = alarm.days.includes(day)
       ? alarm.days.filter((candidate) => candidate !== day)
       : [...alarm.days, day].sort((a, b) => a - b)
-    dispatch({ type: 'alarm/setDays', id: alarm.id, days })
+    dispatch({ type: 'alarm/setDays', id: alarm.id, days, now: Date.now() })
   }
 
   return (
@@ -149,7 +161,7 @@ function AlarmRow({ alarm, now }: { alarm: AlarmItem; now: number }) {
         <Readout text={alarm.time} />
       </p>
 
-      <fieldset className="flex gap-1">
+      <fieldset className="flex flex-wrap gap-1">
         <legend className="sr-only">Days for {alarm.time}</legend>
         {DAY_LABELS.map((label, day) => (
           <button
@@ -160,7 +172,7 @@ function AlarmRow({ alarm, now }: { alarm: AlarmItem; now: number }) {
             className="touch-target rounded-xs border px-2 py-1 text-xs font-medium"
             style={{
               borderColor: alarm.days.includes(day) ? 'var(--accent)' : 'var(--line)',
-              color: alarm.days.includes(day) ? 'var(--accent)' : 'var(--ink-3)',
+              color: alarm.days.includes(day) ? 'var(--accent-strong)' : 'var(--ink-3)',
             }}
           >
             {label}
@@ -189,7 +201,7 @@ function AlarmRow({ alarm, now }: { alarm: AlarmItem; now: number }) {
           // Not just the time: that is the row's label and the readout too,
           // and it never said what the control does.
           aria-label={`Enable alarm ${alarm.time}`}
-          onClick={() => dispatch({ type: 'alarm/toggle', id: alarm.id })}
+          onClick={() => dispatch({ type: 'alarm/toggle', id: alarm.id, now: Date.now() })}
           className="touch-target h-6 w-11 rounded-full border transition-colors"
           style={{
             borderColor: alarm.enabled ? 'var(--accent)' : 'var(--line)',

@@ -23,12 +23,12 @@ export function DurationChip({
 }) {
   return (
     <li
-      className="flex items-center overflow-hidden rounded-xs border"
+      className="flex max-w-full items-center overflow-hidden rounded-xs border"
       style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}
     >
       <button
         type="button"
-        className="touch-target px-3 py-1.5 text-sm font-medium transition-colors hover:bg-[var(--surface-2)]"
+        className="touch-target min-w-0 px-3 py-1.5 text-sm font-medium wrap-anywhere transition-colors hover:bg-[var(--surface-2)]"
         style={{ color: 'var(--ink)' }}
         onClick={onStart}
       >

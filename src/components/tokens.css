@@ -172,6 +172,14 @@
     font: inherit;
     color: inherit;
   }
+
+  /* Under 16px, an iPhone zooms into the field and stays zoomed. */
+  @media (pointer: coarse) {
+    input,
+    select {
+      font-size: 1rem !important;
+    }
+  }
 }
 
 @layer base {

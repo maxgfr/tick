@@ -1,5 +1,6 @@
 import { Button } from '../../components/Button.tsx'
 import { Readout } from '../../components/Readout.tsx'
+import { fitReadout } from '../../components/fitReadout.ts'
 import { Gauge } from '../../components/Gauge.tsx'
 import { progress as countdownProgress, remainingMs } from '../../engine/countdown.ts'
 import { formatClock } from '../../engine/duration.ts'
@@ -52,14 +53,20 @@ export function DisplayView() {
       {timer !== undefined ? (
         <>
           <p
-            className="font-display text-2xl font-semibold uppercase tracking-wide"
+            className="font-display max-w-full text-center text-2xl font-semibold tracking-wide uppercase wrap-anywhere"
             style={{ color: 'var(--ink-2)' }}
           >
             {timer.label}
           </p>
           <p
             className="text-center"
-            style={{ fontSize: 'clamp(3rem, 16vmin, 7rem)', color: 'var(--ink)' }}
+            style={{
+              fontSize: fitReadout(
+                formatClock(remainingMs(timer, now)),
+                'clamp(3rem, 16vmin, 7rem)',
+              ),
+              color: 'var(--ink)',
+            }}
           >
             <Readout text={formatClock(remainingMs(timer, now))} />
           </p>

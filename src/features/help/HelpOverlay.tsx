@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { CHROME, TOOLS } from '../../app/tools.ts'
+import { useDialogFocus } from '../../hooks/useDialogFocus.ts'
 
 const GLOBAL_KEYS: readonly { key: string; does: string }[] = [
   { key: '?', does: 'Show or hide this help' },
@@ -14,6 +15,7 @@ const GLOBAL_KEYS: readonly { key: string; does: string }[] = [
  * click on the scrim.
  */
 export function HelpOverlay({ onClose }: { onClose: () => void }) {
+  const dialog = useDialogFocus<HTMLDialogElement>()
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') onClose()
@@ -24,9 +26,10 @@ export function HelpOverlay({ onClose }: { onClose: () => void }) {
 
   return (
     <dialog
+      ref={dialog}
       open
       aria-label="Keyboard shortcuts"
-      className="fixed inset-0 z-40 flex items-center justify-center p-4"
+      className="fixed inset-0 z-40 flex h-full w-full max-w-none overflow-y-auto p-4 outline-none"
       style={{ background: 'rgba(10,14,12,0.6)' }}
     >
       {/* The scrim, as a real button: a click outside the card closes. */}
@@ -38,7 +41,7 @@ export function HelpOverlay({ onClose }: { onClose: () => void }) {
         style={{ background: 'transparent' }}
       />
       <div
-        className="relative w-full max-w-md rounded-xs border p-6"
+        className="relative m-auto w-full max-w-md rounded-xs border p-6"
         style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}
       >
         <div className="flex items-baseline justify-between pb-4">
@@ -49,7 +52,7 @@ export function HelpOverlay({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="font-display text-lg font-semibold"
+            className="font-display touch-target px-2 text-lg font-semibold"
             style={{ color: 'var(--ink-3)' }}
           >
             ×

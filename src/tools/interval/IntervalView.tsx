@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Button } from '../../components/Button.tsx'
 import { buildTimeline, phaseAt, PRESETS, totalMs } from '../../engine/intervals.ts'
 import type { IntervalConfig, Phase } from '../../engine/intervals.ts'
 import { formatClock } from '../../engine/duration.ts'
 import { useNow } from '../../hooks/useNow.tsx'
 import { useWakeLock } from '../../hooks/useWakeLock.ts'
-import { playSignal, unlockAudio } from '../../lib/audio.ts'
-import { fireNotification } from '../../lib/notify.ts'
+import { unlockAudio } from '../../lib/audio.ts'
 import { useDispatch, useStore } from '../../store/context.ts'
 import { IntervalConfigForm } from './IntervalConfigForm.tsx'
 import { PhaseBanner } from './PhaseBanner.tsx'
+import { useIntervalSignals } from './useIntervalSignals.ts'
 
 const PHASE_LABEL: Record<Phase['kind'], string> = {
   prepare: 'READY',
@@ -20,11 +20,10 @@ const PHASE_LABEL: Record<Phase['kind'], string> = {
 
 /**
  * HIIT/Tabata/EMOM. The timeline is built once from the config; where you
- * are in the workout is always a lookup on elapsed time, so beeps land on
- * phase transitions exactly once even after a throttled background tab.
+ * are in the workout is always a lookup on elapsed time.
  */
 export function IntervalView() {
-  const { interval, settings } = useStore()
+  const { interval } = useStore()
   const dispatch = useDispatch()
   const now = useNow()
 
@@ -47,29 +46,7 @@ export function IntervalView() {
 
   useWakeLock(running)
 
-  // One beep per phase entry, keyed by run + phase so a restart re-beeps.
-  const lastKey = useRef<string | null>(null)
-  useEffect(() => {
-    if (!running || !settings.sound) return
-    const key = phase
-      ? `${interval.startedAt}:${phase.kind}:${phase.round}`
-      : done
-        ? `${interval.startedAt}:done`
-        : null
-    if (key === null || key === lastKey.current) return
-    lastKey.current = key
-    if (done) playSignal('phase-end')
-    else if (phase?.kind === 'work') playSignal('phase-work')
-    else if (phase?.kind === 'rest' || phase?.kind === 'cooldown') playSignal('phase-rest')
-  }, [running, phase, done, settings.sound, interval.startedAt])
-
-  // The workout is over: one notification, once.
-  const notifiedFor = useRef<string | null>(null)
-  useEffect(() => {
-    if (!done || !settings.notifications || notifiedFor.current === `${interval.startedAt}`) return
-    notifiedFor.current = `${interval.startedAt}`
-    fireNotification('tick · intervals', 'Workout complete — well done.')
-  }, [done, settings.notifications, interval.startedAt])
+  useIntervalSignals()
 
   const banner = done ? 'DONE' : phase ? PHASE_LABEL[phase.kind] : null
 

@@ -1,4 +1,5 @@
 import { Readout } from '../../components/Readout.tsx'
+import { fitReadout } from '../../components/fitReadout.ts'
 import { Gauge } from '../../components/Gauge.tsx'
 import { formatClock } from '../../engine/duration.ts'
 
@@ -24,12 +25,18 @@ export function PhaseBanner({ banner, remainingMs, round, elapsedMs, totalMs }: 
       <p className="py-1">
         <span
           className="font-display inline-block rounded-xs px-3 py-1 text-2xl font-bold uppercase tracking-wide"
-          style={{ background: 'var(--tile)', color: 'var(--tile-ink)' }}
+          style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
         >
           {banner}
         </span>
       </p>
-      <p className="py-1 text-6xl sm:text-7xl" style={{ color: 'var(--ink)' }}>
+      <p
+        className="py-1"
+        style={{
+          color: 'var(--ink)',
+          fontSize: fitReadout(formatClock(remainingMs), 'clamp(3.75rem, 10vw, 4.5rem)', '7rem'),
+        }}
+      >
         <Readout text={formatClock(remainingMs)} live />
       </p>
       {round && (

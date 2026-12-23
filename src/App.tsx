@@ -8,12 +8,14 @@ import { useThemeEffect } from './app/theme.ts'
 import { destinationById } from './app/tools.ts'
 import { HelpOverlay } from './features/help/HelpOverlay.tsx'
 import { SettingsView } from './features/settings/SettingsView.tsx'
+import { UndoBar } from './features/undo/UndoBar.tsx'
 import { useAudioSettings } from './hooks/useAudioSettings.ts'
 import { DESKTOP_NAV, useMediaQuery } from './hooks/useMediaQuery.ts'
 import { TickerProvider } from './hooks/useNow.tsx'
 import { toggleFullscreen } from './lib/fullscreen.ts'
 import { useDispatch, usePersisted, useStore } from './store/context.ts'
 import { StoreProvider } from './store/StoreProvider.tsx'
+import { Button } from './components/Button.tsx'
 import { MobileNav } from './components/MobileNav.tsx'
 import { SideNav } from './components/SideNav.tsx'
 import { AlarmWatcher } from './tools/alarm/AlarmWatcher.tsx'
@@ -23,6 +25,7 @@ import { CountdownView } from './tools/countdown/CountdownView.tsx'
 import { CountdownWatcher } from './tools/countdown/CountdownWatcher.tsx'
 import { DisplayView } from './tools/display/DisplayView.tsx'
 import { IntervalView } from './tools/interval/IntervalView.tsx'
+import { IntervalWatcher } from './tools/interval/IntervalWatcher.tsx'
 import { MeetingView } from './tools/meeting/MeetingView.tsx'
 import { MetronomeView } from './tools/metronome/MetronomeView.tsx'
 import { StopwatchView } from './tools/stopwatch/StopwatchView.tsx'
@@ -102,9 +105,12 @@ function Shell() {
         <>
           {desktop ? <SideNav route={route} /> : <MobileNav route={route} />}
           <ToolPage route={route} desktop={desktop} />
+          <UndoBar desktop={desktop} />
         </>
       )}
       {helpOpen && <HelpOverlay onClose={() => setHelpOpen(false)} />}
+      {/* The interval screen makes its own sounds; elsewhere this one does. */}
+      {route !== 'interval' && <IntervalWatcher />}
       <CountdownWatcher />
       <AlarmWatcher />
       <AppTitle />
@@ -115,6 +121,8 @@ function Shell() {
 function ToolPage({ route, desktop }: { route: RouteName; desktop: boolean }) {
   const destination = destinationById(route)
   const persisted = usePersisted()
+  const { settings } = useStore()
+  const dispatch = useDispatch()
   const view = route === 'display' ? null : VIEWS[route]()
 
   return (
@@ -143,6 +151,15 @@ function ToolPage({ route, desktop }: { route: RouteName; desktop: boolean }) {
             >
               Storage for this site is full or unavailable — your changes will be lost on reload.
             </p>
+          )}
+          {/* One stray M mutes everything, and a silent alarm is found out too late. */}
+          {!settings.sound && route !== 'settings' && (
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+              <p>Sound is off — timers and alarms stay silent.</p>
+              <Button onClick={() => dispatch({ type: 'settings/set', patch: { sound: true } })}>
+                Turn sound on
+              </Button>
+            </div>
           )}
         </header>
         <section aria-label={`${destination?.name ?? 'Tool'} tool`} className="pt-4 pb-8">

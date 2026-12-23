@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Button } from '../../components/Button.tsx'
-import { durationFromDigits, formatClock, parseDuration } from '../../engine/duration.ts'
+import {
+  durationFromDigits,
+  formatClock,
+  MAX_DURATION_MS,
+  parseDuration,
+} from '../../engine/duration.ts'
 import { useNow } from '../../hooks/useNow.tsx'
 import { useWakeLock } from '../../hooks/useWakeLock.ts'
 import { unlockAudio } from '../../lib/audio.ts'
 import { useDispatch, useStore } from '../../store/context.ts'
+import { fitReadout } from '../../components/fitReadout.ts'
 import { Readout } from '../../components/Readout.tsx'
 import { DurationChip } from './DurationChip.tsx'
 import { DurationPad } from './DurationPad.tsx'
@@ -28,7 +34,7 @@ const interpret = (text: string): number | null => {
   const trimmed = text.trim()
   if (trimmed === '') return null
   const ms = DIGITS.test(trimmed) ? durationFromDigits(trimmed) : parseDuration(trimmed)
-  return ms !== null && ms > 0 ? ms : null
+  return ms !== null && ms > 0 && ms <= MAX_DURATION_MS ? ms : null
 }
 
 /**
@@ -121,7 +127,7 @@ export function CountdownView() {
       >
         {/* What the entry means, before anything starts — which is what lets
             the keypad's shift-in convention go unexplained. */}
-        <p className="text-5xl" aria-hidden="true">
+        <p aria-hidden="true" style={{ fontSize: fitReadout(formatClock(composed ?? 0), '3rem') }}>
           <Readout text={formatClock(composed ?? 0)} />
         </p>
 
@@ -142,7 +148,6 @@ export function CountdownView() {
             aria-label="Duration"
             placeholder="or type 1:30 · 2m30s"
             autoComplete="off"
-            inputMode="numeric"
             value={entry}
             onChange={(event) => {
               setError('')
@@ -159,6 +164,7 @@ export function CountdownView() {
             type="text"
             name="label"
             aria-label="Label"
+            maxLength={80}
             placeholder="Label (optional)"
             autoComplete="off"
             value={labelText}

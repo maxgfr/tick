@@ -8,7 +8,10 @@ import { cityOf, type Grid, type MeetingParticipant } from '../../engine/meeting
 const TONE: Record<string, { background: string; color: string }> = {
   working: { background: 'var(--accent)', color: 'var(--accent-ink)' },
   fringe: { background: 'var(--surface-2)', color: 'var(--ink)' },
-  off: { background: 'var(--cell)', color: 'var(--ink-3)' },
+  off: {
+    background: 'var(--cell)',
+    color: 'color-mix(in srgb, var(--cell-ink) 60%, var(--cell))',
+  },
 }
 
 /**

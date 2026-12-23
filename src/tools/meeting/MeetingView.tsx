@@ -15,6 +15,7 @@ import {
 } from '../../engine/meeting.ts'
 import { zonedParts } from '../../engine/timezones.ts'
 import { useNow } from '../../hooks/useNow.tsx'
+import { copyText } from '../../lib/clipboard.ts'
 import { useDispatch, useStore } from '../../store/context.ts'
 import { MeetingGrid } from './MeetingGrid.tsx'
 import { ParticipantList } from './ParticipantList.tsx'
@@ -60,8 +61,7 @@ export function MeetingView() {
     selectedAt === null ? [] : convert(meeting.participants, selectedAt, meeting.durationMin)
 
   const copy = (text: string, what: string): void => {
-    void navigator.clipboard?.writeText(text)
-    setCopied(what)
+    void copyText(text).then((done) => setCopied(done ? what : 'refused'))
   }
 
   const shareLink = (): string => {
@@ -95,6 +95,10 @@ export function MeetingView() {
                 type: 'meeting/replace',
                 participants: shared.participants,
                 durationMin: shared.durationMin,
+                // A shared time is on its own day, not on today.
+                ...(shared.atMs === undefined
+                  ? {}
+                  : { day: todayInZone(shared.participants[0]?.zoneId ?? 'UTC', shared.atMs) }),
               })
               if (shared.atMs !== undefined) setSelectedAt(shared.atMs)
               navigate('meeting')
@@ -104,6 +108,12 @@ export function MeetingView() {
           </Button>
           <Button onClick={() => navigate('meeting')}>Keep mine</Button>
         </div>
+      )}
+
+      {param !== '' && shared === null && (
+        <p role="alert" className="text-sm">
+          This link does not hold a meeting tick can read. Ask for a new one.
+        </p>
       )}
 
       <ParticipantList participants={meeting.participants} />
@@ -195,6 +205,10 @@ export function MeetingView() {
           >
             Chosen time
           </h2>
+          {/* The day above can be another one: this time stays where it was picked. */}
+          <p className="text-sm" style={{ color: 'var(--ink)' }}>
+            {`${WEEKDAYS[rows[0]?.weekday ?? 0] ?? ''} ${rows[0]?.date ?? ''}`}
+          </p>
           <ul className="flex flex-col gap-1">
             {rows.map((row) => (
               <li key={row.id} className="flex items-baseline gap-3 text-sm">
@@ -234,7 +248,9 @@ export function MeetingView() {
               ? 'Summary copied.'
               : copied === 'link'
                 ? 'Link copied — it carries the whole table, and never leaves your device on its own.'
-                : ''}
+                : copied === 'refused'
+                  ? 'The browser refused to copy. Nothing is in the clipboard.'
+                  : ''}
           </output>
         </section>
       )}

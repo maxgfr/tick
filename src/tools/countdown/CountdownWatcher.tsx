@@ -36,7 +36,12 @@ export function CountdownWatcher() {
   useEffect(() => {
     const unlock = (): void => unlockAudio()
     window.addEventListener('pointerdown', unlock)
-    return () => window.removeEventListener('pointerdown', unlock)
+    // Starting a timer with Enter is a gesture too, and it has to ring as well.
+    window.addEventListener('keydown', unlock)
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+    }
   }, [])
 
   /**
@@ -106,7 +111,7 @@ export function CountdownWatcher() {
     >
       <p
         className="font-display min-w-0 truncate text-sm font-semibold tracking-wide uppercase"
-        style={{ color: 'var(--accent)' }}
+        style={{ color: 'var(--accent-strong)' }}
       >
         {headline}
       </p>
