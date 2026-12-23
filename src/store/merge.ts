@@ -8,8 +8,9 @@ import type { AppState } from './types.ts'
  * it is now (`theirs`) is what lets a tab save without erasing another tab's
  * work, and what lets undo take back one action without touching anything since.
  *
- * Lists are compared entry by entry. An entry is taken whole, and so is a clock
- * that runs: half of one side's timing and half of the other's is no timing.
+ * Lists are compared entry by entry, and their order is one more thing that a
+ * side changed or did not. An entry is taken whole, and so is a clock that runs:
+ * half of one side's timing and half of the other's is no timing.
  */
 type Entries = Record<string, unknown>
 type Merge = (from: unknown, to: unknown, now: unknown) => unknown
@@ -23,6 +24,23 @@ export const same = (a: unknown, b: unknown): boolean => {
     keys.length === Object.keys(b).length &&
     keys.every((key) => Object.hasOwn(b, key) && same((a as Entries)[key], (b as Entries)[key]))
   )
+}
+
+/** Whether what is in both lists is not in the same order. */
+const moved = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  !same(
+    a.filter((key) => b.includes(key)),
+    b.filter((key) => a.includes(key)),
+  )
+
+/** `lead`, with what only `other` has put behind the neighbour it has there. */
+const weave = (lead: readonly unknown[], other: readonly unknown[]): unknown[] => {
+  const order = [...lead]
+  for (const [index, key] of other.entries()) {
+    if (order.includes(key)) continue
+    order.splice(index === 0 ? 0 : order.indexOf(other[index - 1]) + 1, 0, key)
+  }
+  return order
 }
 
 /**
@@ -62,19 +80,23 @@ export function mergeStates(
         (side) => new Map((side as unknown[]).map((entry) => [keyOf(entry as never), entry])),
       ) as [Map<unknown, unknown>, Map<unknown, unknown>, Map<unknown, unknown>]
 
-      const back: unknown[] = []
-      for (const key of new Set([...before.keys(), ...here.keys()])) {
+      const [was, mine, theirs] = [before, here, merged].map((side) => [...side.keys()]) as [
+        unknown[],
+        unknown[],
+        unknown[],
+      ]
+
+      for (const key of new Set([...was, ...mine])) {
         const entry = here.get(key)
         if (same(before.get(key), entry)) continue
         if (yields && !same(before.get(key), merged.get(key))) continue
         if (entry === undefined) merged.delete(key)
-        else if (merged.has(key)) merged.set(key, entry)
-        else back.push(entry)
+        else merged.set(key, entry)
       }
-      const entries = [...merged.values()]
-      // Where it was: the first person of a meeting anchors the table.
-      for (const entry of back) entries.splice((to as unknown[]).indexOf(entry), 0, entry)
-      return entries
+
+      const leads = moved(was, mine) && !(yields && moved(was, theirs))
+      const order = leads ? weave(mine, theirs) : weave(theirs, mine)
+      return order.filter((key) => merged.has(key)).map((key) => merged.get(key))
     })
 
   const byId = list(({ id }: { id: string }) => id)
