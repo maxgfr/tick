@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
 import { decodeMeeting, encodeMeeting } from './engine/meeting.ts'
-import { STORAGE_KEY } from './store/persist.ts'
+import { ANCESTRY_KEY, STORAGE_KEY } from './store/persist.ts'
 import { defaultState } from './store/reducer.ts'
 import type { AppState } from './store/types.ts'
 
@@ -139,6 +139,78 @@ describe('two tabs that both changed the timers', () => {
 
     expect(labels()).toHaveLength(2)
     expect(labels()).toContain('Tea')
+  })
+
+  describe('one of them older, writing over everything without looking', () => {
+    /** Everything that version knows, and no new revision. */
+    const olderTabSaves = (...timers: object[]): void => save(list(...timers))
+    const close = (): void => {
+      fireEvent(window, new Event('pagehide'))
+      cleanup()
+    }
+    const addOne = (): void => {
+      open()
+      pass(200)
+      startOne()
+      pass(200)
+      close()
+    }
+
+    it('does not lose a new timer to it after a reload', () => {
+      olderTabSaves(tea)
+      addOne()
+      open()
+      pass(200)
+      olderTabSaves(tea)
+      hearOfIt()
+      pass(200)
+
+      expect(labels().sort()).toEqual(['Tea', 'Timer'])
+    })
+
+    it('does not lose one either when nobody was there to see it write', () => {
+      olderTabSaves(tea)
+      addOne()
+      olderTabSaves(tea, bread)
+      open()
+      expect(screen.getByRole('listitem', { name: 'Timer Timer' })).toBeTruthy()
+      pass(200)
+
+      expect(labels().sort()).toEqual(['Bread', 'Tea', 'Timer'])
+    })
+
+    it('still lets it remove a timer', () => {
+      olderTabSaves(tea, bread)
+      addOne()
+      olderTabSaves(bread)
+      open()
+      pass(200)
+
+      expect(labels().sort()).toEqual(['Bread', 'Timer'])
+    })
+
+    it('keeps everything when it cannot know where that version started', () => {
+      // As the version between the two leaves it: a revision, and nothing else.
+      otherTabSaves(list(tea))
+      addOne()
+      olderTabSaves(bread)
+      open()
+      pass(200)
+
+      expect(labels().sort()).toEqual(['Bread', 'Tea', 'Timer'])
+    })
+
+    it('leaves nothing behind once all data is cleared', () => {
+      olderTabSaves({ ...tea, label: 'Dentist' })
+      open('#/settings')
+      pass(200)
+      expect(localStorage.getItem(ANCESTRY_KEY)).toContain('Dentist')
+      press('Clear all data')
+      press('Yes, clear everything')
+      pass(200)
+
+      expect(Object.values({ ...localStorage }).join()).not.toContain('Dentist')
+    })
   })
 
   it('takes back a removal without removing what the other tab added', () => {

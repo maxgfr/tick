@@ -3,9 +3,10 @@ import { todayInZone } from '../engine/meeting.ts'
 import { makeId } from '../lib/id.ts'
 import type { Action } from './actions.ts'
 import { DispatchContext, PersistedContext, StateContext, UndoContext } from './context.ts'
-import { mergeStates, same } from './merge.ts'
-import { loadState, REVISION_KEY, serialize, STORAGE_KEY } from './persist.ts'
+import { same } from './merge.ts'
+import { ANCESTRY_KEY, loadState, REVISION_KEY, serialize, STORAGE_KEY } from './persist.ts'
 import { reducer } from './reducer.ts'
+import { readAncestry, takeIn, type Ancestry, type Stored } from './shared.ts'
 import type { AppState } from './types.ts'
 import { undoLabel, undone, type Undo } from './undo.ts'
 
@@ -18,13 +19,15 @@ const localZone = (): string => {
 }
 
 /** Null when there is nothing, or when the browser blocks storage altogether. */
-const read = (key = STORAGE_KEY): string | null => {
+const read = (key: string): string | null => {
   try {
     return localStorage.getItem(key)
   } catch {
     return null
   }
 }
+const look = (): Stored => ({ raw: read(STORAGE_KEY), revision: read(REVISION_KEY) })
+const load = (raw: string | null): AppState => loadState(raw, localZone())
 
 /** A meeting day pinned in an earlier visit is over: start from today again. */
 const forgetPastDay = (state: AppState): AppState => {
@@ -32,6 +35,26 @@ const forgetPastDay = (state: AppState): AppState => {
   const zone = meeting.participants[0]?.zoneId ?? 'UTC'
   if (day === undefined || day >= todayInZone(zone, Date.now())) return state
   return { ...state, meeting }
+}
+
+/** What was left behind, with what a version without revisions did meanwhile. */
+const start = () => {
+  const fresh = (raw: string | null): AppState => forgetPastDay(load(raw))
+  const stored = look()
+  const isOlder = stored.revision === null
+  const ancestry: Ancestry = (stored.raw === null ? null : readAncestry(read(ANCESTRY_KEY))) ?? {
+    ...stored,
+    older: isOlder ? (stored.raw ?? serialize(fresh(null))) : null,
+  }
+  const raw = ancestry.revision === stored.revision ? ancestry.raw : stored.raw
+  const known = fresh(raw)
+  return {
+    ancestry,
+    isOlder,
+    // As if this tab had been there all along: the first `sync` does the rest.
+    shared: { raw, revision: stored.revision, state: known },
+    state: takeIn(known, known, stored, ancestry, fresh).state,
+  }
 }
 
 /**
@@ -43,11 +66,7 @@ const forgetPastDay = (state: AppState): AppState => {
  * since yesterday used to put yesterday back when it was closed.
  */
 export function StoreProvider({ children }: { children: React.ReactNode }): React.ReactElement {
-  const [boot] = useState(() => {
-    const raw = read()
-    const state = forgetPastDay(loadState(raw, localZone()))
-    return { raw, revision: read(REVISION_KEY), state }
-  })
+  const [boot] = useState(start)
   const [state, setState] = useState(boot.state)
   const [undo, setUndo] = useState<Undo | null>(null)
   const [persisted, setPersisted] = useState(true)
@@ -55,13 +74,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
   /** The state as of the last action, rendered or not. */
   const latest = useRef(boot.state)
   /** What is in storage, as text and as state, as far as this tab knows. */
-  const shared = useRef(boot)
-  /**
-   * The last state seen from a version that knows no revisions, at first the
-   * one this tab opened. Such a version writes over everything without looking,
-   * so its changes start from there and not from what this tab saved since.
-   */
-  const fromOlder = useRef(boot.state)
+  const shared = useRef(boot.shared)
+  /** Whether the last write was one without a revision: see `takeIn`. */
+  const unanswered = useRef(boot.isOlder)
+  /** After "Clear all data" nothing may be left of it, here or beside it. */
+  const cleared = useRef(false)
 
   const show = useCallback((next: AppState): void => {
     latest.current = next
@@ -78,33 +95,52 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
    * maxgfr.github.io, so another app can fill it without tick doing anything.
    */
   const sync = useCallback((): void => {
-    const raw = read()
+    const stored = look()
+    const left = readAncestry(read(ANCESTRY_KEY))
+    const ancestry = left ?? boot.ancestry
+    let { older } = ancestry
+
     const known = shared.current
-    if (raw !== null && raw !== known.raw) {
-      const theirs = loadState(raw, localZone())
-      const revision = read(REVISION_KEY)
-      const isOlder = revision === known.revision
-      const base = isOlder ? fromOlder.current : known.state
-      if (isOlder) fromOlder.current = theirs
-      shared.current = { raw, revision, state: theirs }
-      show(mergeStates(base, latest.current, theirs))
+    if (stored.raw !== null && (stored.raw !== known.raw || stored.revision !== known.revision)) {
+      const taken = takeIn(known.state, latest.current, stored, ancestry, load)
+      if (taken.unstamped) {
+        older = stored.raw
+        unanswered.current = true
+      }
+      shared.current = { ...stored, state: load(stored.raw) }
+      show(taken.state)
     }
 
     const next = latest.current
-    if (raw !== null && same(next, shared.current.state)) return
-    try {
-      const text = serialize(next)
-      const revision = makeId()
-      // First, so that whoever sees the state change also sees who changed it.
-      localStorage.setItem(REVISION_KEY, revision)
-      shared.current = { ...shared.current, revision }
-      localStorage.setItem(STORAGE_KEY, text)
-      shared.current = { raw: text, revision, state: next }
-      setPersisted(true)
-    } catch {
-      setPersisted(false)
+    if (stored.raw === null || unanswered.current || !same(next, shared.current.state)) {
+      try {
+        const raw = serialize(next)
+        const revision = makeId()
+        // First, so that whoever sees the state change also sees who changed it.
+        localStorage.setItem(REVISION_KEY, revision)
+        shared.current = { ...shared.current, revision }
+        localStorage.setItem(STORAGE_KEY, raw)
+        shared.current = { raw, revision, state: next }
+        unanswered.current = false
+        setPersisted(true)
+      } catch {
+        setPersisted(false)
+        return
+      }
     }
-  }, [show])
+
+    // Last, because it describes the other two. Another tab may have saved
+    // from a version that does not write it.
+    const { raw, revision } = shared.current
+    if (cleared.current) older = null
+    if (raw === left?.raw && revision === left?.revision && older === left?.older) return
+    try {
+      localStorage.setItem(ANCESTRY_KEY, JSON.stringify({ raw, revision, older }))
+      cleared.current = false
+    } catch {
+      // The state itself is saved, and that is what `persisted` is about.
+    }
+  }, [show, boot])
 
   useEffect(() => {
     const id = setTimeout(sync, 150)
@@ -134,7 +170,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
       show(after)
       const label = undoLabel(before, action)
       if (label !== null) setUndo({ label, before, after })
-      else if (action.type === 'state/clear') setUndo(null)
+      else if (action.type === 'state/clear') {
+        setUndo(null)
+        cleared.current = true
+      }
     },
     [show],
   )
