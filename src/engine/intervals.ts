@@ -116,4 +116,16 @@ export const PRESETS: readonly IntervalPreset[] = [
       cooldownMs: 0,
     },
   },
+  {
+    // The fourth break is the long one: it is the cooldown.
+    id: 'pomodoro',
+    name: 'Pomodoro',
+    config: {
+      prepareMs: 0,
+      workMs: 25 * 60_000,
+      restMs: 5 * 60_000,
+      rounds: 4,
+      cooldownMs: 15 * 60_000,
+    },
+  },
 ]

@@ -71,8 +71,8 @@ describe('phaseAt', () => {
 })
 
 describe('PRESETS', () => {
-  it('ships Tabata, HIIT and EMOM with sane arithmetic', () => {
-    expect(PRESETS.map((preset) => preset.id)).toEqual(['tabata', 'hiit', 'emom'])
+  it('ships Tabata, HIIT, EMOM and Pomodoro with sane arithmetic', () => {
+    expect(PRESETS.map((preset) => preset.id)).toEqual(['tabata', 'hiit', 'emom', 'pomodoro'])
 
     const tabataPreset = PRESETS[0]!
     expect(totalMs(buildTimeline(tabataPreset.config))).toBe(240 * S)
@@ -82,5 +82,11 @@ describe('PRESETS', () => {
 
     const emom = PRESETS[2]!.config
     expect(emom).toMatchObject({ workMs: 45 * S, restMs: 15 * S, rounds: 10 })
+
+    // Four times 25 minutes, three short breaks, then the long one.
+    const pomodoro = buildTimeline(PRESETS[3]!.config)
+    expect(totalMs(pomodoro)).toBe((4 * 25 + 3 * 5 + 15) * MIN)
+    expect(pomodoro[0]).toMatchObject({ kind: 'work', startMs: 0 })
+    expect(pomodoro.at(-1)).toMatchObject({ kind: 'cooldown', endMs: 130 * MIN })
   })
 })

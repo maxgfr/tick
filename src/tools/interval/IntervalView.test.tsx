@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TickerProvider } from '../../hooks/useNow.tsx'
 import { playSignal } from '../../lib/audio.ts'
+import { fireNotification } from '../../lib/notify.ts'
+import { STORAGE_KEY, serialize } from '../../store/persist.ts'
+import { defaultState } from '../../store/reducer.ts'
 import { StoreProvider } from '../../store/StoreProvider.tsx'
 import { IntervalView } from './IntervalView.tsx'
 
@@ -80,6 +83,35 @@ describe('IntervalView', () => {
     expect(screen.getByText('DONE')).toBeTruthy()
     expect(playSignal).toHaveBeenCalledWith('phase-end')
     expect(playSignal).toHaveBeenCalledTimes(3)
+  })
+
+  it('announces the breaks of a Pomodoro, and none of the short phases of a workout', () => {
+    const state = defaultState('UTC')
+    const settings = { ...state.settings, notifications: true }
+    localStorage.setItem(STORAGE_KEY, serialize({ ...state, settings }))
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Tabata' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    advance(45_000)
+    expect(fireNotification).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pomodoro' }))
+    // The field counts in seconds, and says it in minutes.
+    expect(screen.getByRole('spinbutton', { name: /^Work/ })).toHaveProperty('value', '1500')
+    expect(screen.getByText('25m')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
+    // Started from here: nothing to announce.
+    expect(fireNotification).not.toHaveBeenCalled()
+    focus.mockReturnValue(false)
+    advance(25 * 60_000 + 1_000)
+    expect(screen.getByText('REST')).toBeTruthy()
+    expect(fireNotification).toHaveBeenLastCalledWith('tick · intervals', 'Rest: 5m')
+    advance(5 * 60_000)
+    expect(fireNotification).toHaveBeenLastCalledWith('tick · intervals', 'Work: 25m')
+    expect(fireNotification).toHaveBeenCalledTimes(2)
+    focus.mockRestore()
   })
 
   it('freezes the phase while paused', () => {

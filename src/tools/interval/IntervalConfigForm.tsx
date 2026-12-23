@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatHuman } from '../../engine/duration.ts'
 import type { IntervalConfig } from '../../engine/intervals.ts'
 
 interface IntervalConfigFormProps {
@@ -15,7 +16,7 @@ const FIELDS: readonly { key: keyof IntervalConfig; label: string; kind: 'second
 ]
 
 /**
- * Seconds in, milliseconds out. The five numbers are the entire interval
+ * Seconds in, milliseconds out; from a minute up, the field says it in minutes too. The five numbers are the entire interval
  * grammar — everything else on the screen is derived from them.
  */
 export function IntervalConfigForm({ config, onChange }: IntervalConfigFormProps) {
@@ -45,6 +46,11 @@ export function IntervalConfigForm({ config, onChange }: IntervalConfigFormProps
             value={key === 'rounds' ? config[key] : config[key] / 1_000}
             onChange={(raw) => update(key, kind, raw)}
           />
+          {kind === 'seconds' && config[key] >= 60_000 && (
+            <span className="tnum" style={{ color: 'var(--ink-3)' }}>
+              {formatHuman(config[key])}
+            </span>
+          )}
         </label>
       ))}
     </fieldset>

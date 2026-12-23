@@ -11,16 +11,16 @@ your timers.
 
 ## The tools
 
-| Key | Tool            | What it does                                                                                         |
-| --- | --------------- | ---------------------------------------------------------------------------------------------------- |
-| `1` | **Countdown**   | Multiple timers at once, an appliance keypad, recent durations, presets, pause/resume                |
-| `2` | **Stopwatch**   | Laps with deltas, tenth precision                                                                    |
-| `3` | **Interval**    | HIIT / Tabata / EMOM — prepare, work, rest, rounds, cooldown, timeline preview, distinct phase beeps |
-| `4` | **Metronome**   | 20–300 BPM, 1–12 beat measure, accented downbeat, drift-free lookahead scheduling                    |
-| `5` | **World clock** | IANA timezones via `Intl` (zero libraries), day/night indicator, offset from local                   |
-| `6` | **Meeting**     | A time everyone can make: working hours per city, a graded 24h grid, and a line you can paste        |
-| `7` | **Alarm**       | Time + weekdays, 5-minute snooze, fullscreen ringing overlay, missed alarms flagged                  |
-| `8` | **Calculator**  | Duration arithmetic: `1:30 + 45m - 20s`                                                              |
+| Key | Tool            | What it does                                                                                                    |
+| --- | --------------- | --------------------------------------------------------------------------------------------------------------- |
+| `1` | **Countdown**   | Multiple timers at once, an appliance keypad, recent durations, presets, pause/resume                           |
+| `2` | **Stopwatch**   | Laps with deltas, tenth precision                                                                               |
+| `3` | **Interval**    | HIIT / Tabata / EMOM / Pomodoro — prepare, work, rest, rounds, cooldown, timeline preview, distinct phase beeps |
+| `4` | **Metronome**   | 20–300 BPM, 1–12 beat measure, accented downbeat, drift-free lookahead scheduling                               |
+| `5` | **World clock** | IANA timezones via `Intl` (zero libraries), day/night indicator, offset from local                              |
+| `6` | **Meeting**     | A time everyone can make: working hours per city, a graded 24h grid, and a line you can paste                   |
+| `7` | **Alarm**       | Time + weekdays, 5-minute snooze, fullscreen ringing overlay, missed alarms flagged                             |
+| `8` | **Calculator**  | Duration arithmetic: `1:30 + 45m - 20s`                                                                         |
 
 `D` opens the fullscreen **Display** — an across-the-room view that picks its
 own source: soonest countdown, running interval, or the clock. `,` opens
@@ -39,6 +39,10 @@ before anything starts. Typing still works — `1:30`, `2m30s` — for whoever
 would rather. The last six durations you used sit one tap away, each keeping the name you
 gave it and each with a cross to forget it. There is no save step: starting a
 timer is the save.
+
+The **Pomodoro** preset is four rounds of 25 minutes with 5-minute breaks, then the long one
+(15 minutes, the cooldown). With notifications on, every phase of a minute or more announces
+itself while you are in another tab or app.
 
 ## Time that doesn't drift
 

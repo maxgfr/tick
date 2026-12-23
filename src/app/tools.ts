@@ -65,7 +65,7 @@ export const TOOLS: readonly Tool[] = [
     glyph: 'I',
     nav: 'Interval',
     name: 'Interval',
-    tagline: 'HIIT, Tabata, EMOM — prepare, work, rest, repeat',
+    tagline: 'HIIT, Tabata, EMOM, Pomodoro — prepare, work, rest, repeat',
     primary: true,
     section: 'timers',
   },
