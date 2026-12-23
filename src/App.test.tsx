@@ -13,7 +13,7 @@ describe('App shell', () => {
   })
 
   it('says so when the state cannot be saved, instead of losing it silently', async () => {
-    // Another site of maxgfr.github.io filled the shared quota.
+    // The disk is full, or the browser refuses to store anything.
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('quota', 'QuotaExceededError')
     })

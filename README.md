@@ -7,7 +7,7 @@ calculator, alarms and a big fullscreen display. No account, no server, no
 tracking. It opens straight on your countdowns — no home screen between you and
 your timers.
 
-**→ [maxgfr.github.io/tick](https://maxgfr.github.io/tick/)**
+**→ [tick.maxgfr.fr](https://tick.maxgfr.fr/)**
 
 ## The tools
 

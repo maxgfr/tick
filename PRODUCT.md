@@ -37,12 +37,12 @@ there is nothing to opt out of. In the author's portfolio it complements
 
 ## Operating Context
 
-Deployed as a project page at https://maxgfr.github.io/tick/ (hash routing,
-`/tick/` base). Installable as an offline PWA; after first load it works with
-the network off. State lives in `localStorage` (debounced writes, flushed on
-pagehide) and moves between devices only if the user exports and imports JSON
-from Settings. Audio is Web Audio (unlocked on first gesture), notifications are
-opt-in from an explicit action, wake lock and fullscreen are feature-detected.
+Deployed on GitHub Pages at https://tick.maxgfr.fr/ (hash routing, `/` base).
+Installable as an offline PWA; after first load it works with the network off.
+State lives in `localStorage` (debounced writes, flushed on pagehide) and moves
+between devices only if the user exports and imports JSON from Settings. Audio
+is Web Audio (unlocked on first gesture), notifications are opt-in from an
+explicit action, wake lock and fullscreen are feature-detected.
 
 ## Capabilities and Constraints
 

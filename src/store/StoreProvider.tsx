@@ -91,8 +91,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }): Reac
    * Takes in what another tab saved, then writes what this one changed.
    *
    * When the write fails the timers still run; they just do not persist — and
-   * the shell says so. The quota is shared with every other site of
-   * maxgfr.github.io, so another app can fill it without tick doing anything.
+   * the shell says so. A full disk or a browser setting can cause it without
+   * tick doing anything.
    */
   const sync = useCallback((): void => {
     const stored = look()
