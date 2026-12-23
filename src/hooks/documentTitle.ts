@@ -3,7 +3,7 @@
  * exactly when it matters most: the countdown you glance at in the tab bar.
  *
  * Priority: a ringing alarm, then a countdown still ringing, then the running
- * interval phase, then the soonest running countdown, then the app name.
+ * interval phase, then the soonest running countdown, then what the app is.
  * Anything ringing outranks anything merely running — it is the one thing
  * asking to be dealt with.
  */
@@ -27,6 +27,9 @@ const PHASE_LABEL: Record<PhaseKind, string> = {
   cooldown: 'COOL',
 }
 
+/** At rest: the title of index.html, word for word, which is what search engines show. */
+export const HOME_TITLE = 'tick: timers, stopwatch, intervals, alarms and world clock'
+
 export function buildTitle(input: TitleInput, now: number): string {
   if (input.ringingAlarm !== undefined) return `⏰ ${input.ringingAlarm} · tick`
   if (input.ringingTimer !== undefined) return `⏰ ${input.ringingTimer} · tick`
@@ -43,5 +46,5 @@ export function buildTitle(input: TitleInput, now: number): string {
 
   if (running !== undefined) return `${formatClock(running)} · tick`
 
-  return 'tick'
+  return HOME_TITLE
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildTitle } from './documentTitle.ts'
+import { buildTitle, HOME_TITLE } from './documentTitle.ts'
 
 const NOW = 1_000_000
 const MIN = 60_000
@@ -12,8 +12,8 @@ const running = (label: string, left: number) => ({
 })
 
 describe('buildTitle', () => {
-  it('rests on the app name when nothing runs', () => {
-    expect(buildTitle({ timers: [] }, NOW)).toBe('tick')
+  it('rests on the title of the page when nothing runs', () => {
+    expect(buildTitle({ timers: [] }, NOW)).toBe(HOME_TITLE)
   })
 
   it('shows the soonest running countdown', () => {
@@ -26,7 +26,7 @@ describe('buildTitle', () => {
       { id: 'done', label: 'Done', totalMs: MIN, endAt: NOW - 1 },
       { id: 'paused', label: 'Paused', totalMs: MIN, pausedRemainingMs: MIN },
     ]
-    expect(buildTitle({ timers }, NOW)).toBe('tick')
+    expect(buildTitle({ timers }, NOW)).toBe(HOME_TITLE)
   })
 
   it('a ringing countdown takes the tab from a running one', () => {

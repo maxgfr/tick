@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildTitle } from '../hooks/documentTitle.ts'
+import { buildTitle, HOME_TITLE } from '../hooks/documentTitle.ts'
 import { defaultState } from '../store/reducer.ts'
 import type { AppState, CountdownItem } from '../store/types.ts'
 import { titleInput } from './title.ts'
@@ -19,8 +19,8 @@ const withTimers = (base: AppState, timers: CountdownItem[]): AppState => ({
 const title = (app: AppState): string => buildTitle(titleInput(app, NOW), NOW)
 
 describe('titleInput', () => {
-  it('rests on the app name when nothing is going on', () => {
-    expect(title(defaultState('UTC'))).toBe('tick')
+  it('rests on the title of the page when nothing is going on', () => {
+    expect(title(defaultState('UTC'))).toBe(HOME_TITLE)
   })
 
   it('counts down the soonest running timer', () => {
@@ -55,7 +55,7 @@ describe('titleInput', () => {
           ]),
         ),
       ),
-    ).toBe('tick')
+    ).toBe(HOME_TITLE)
   })
 
   it('shows the phase of a running workout, but not a paused one', () => {
@@ -69,7 +69,7 @@ describe('titleInput', () => {
       ...base,
       interval: { ...base.interval, pausedElapsedMs: 5_000 },
     }))
-    expect(title(paused)).toBe('tick')
+    expect(title(paused)).toBe(HOME_TITLE)
   })
 
   it('lets a ringing alarm outrank everything, workout included', () => {

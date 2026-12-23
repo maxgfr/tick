@@ -4,11 +4,53 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
-    <title>tick — local-first timers</title>
+    <title>tick: timers, stopwatch, intervals, alarms and world clock</title>
     <meta
       name="description"
-      content="Countdowns, stopwatch, intervals, metronome, world clock, cross-timezone meeting planner, duration calculator, alarms and a fullscreen display. Everything runs in your browser — no account, no server, no tracking."
+      content="Run several countdowns at once, a stopwatch, workout intervals, a metronome, alarms and a meeting planner across time zones. In the browser, with no account."
     />
+    <link rel="canonical" href="https://tick.maxgfr.fr/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="tick" />
+    <meta
+      property="og:title"
+      content="tick: timers, stopwatch, intervals, alarms and world clock"
+    />
+    <meta
+      property="og:description"
+      content="Run several countdowns at once, a stopwatch, workout intervals, a metronome, alarms and a meeting planner across time zones. In the browser, with no account."
+    />
+    <meta property="og:url" content="https://tick.maxgfr.fr/" />
+    <meta property="og:image" content="https://tick.maxgfr.fr/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "tick",
+        "url": "https://tick.maxgfr.fr/",
+        "description": "Run several countdowns at once, a stopwatch, workout intervals, a metronome, alarms and a meeting planner across time zones. In the browser, with no account.",
+        "image": "https://tick.maxgfr.fr/og.png",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Any",
+        "inLanguage": ["en"],
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "EUR"
+        },
+        "sameAs": "https://github.com/maxgfr/tick",
+        "author": {
+          "@type": "Person",
+          "name": "Maxime Golfier",
+          "url": "https://maxgfr.fr/"
+        }
+      }
+    </script>
 
     <!-- Relative, deliberately: Vite prefixes the base onto a leading-slash
          href in dev but not in the build, so an absolute path is doubled on
@@ -21,7 +63,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
-    <!-- No crawler tricks, no preview, no third party. The app is for one person: whoever holds the device. -->
+    <!-- No third party. The app is for one person: whoever holds the device. -->
     <meta name="robots" content="index, follow" />
     <meta name="referrer" content="no-referrer" />
   </head>
@@ -53,8 +95,12 @@
     -->
     <div id="root"></div>
     <noscript>
-      tick runs entirely in your browser, so it needs JavaScript. Nothing is sent anywhere —
-      enabling it does not expose you to any server.
+      <h1>tick: timers you can read from across the room</h1>
+      <p>
+        tick runs entirely in your browser, so it needs JavaScript. Nothing is sent anywhere —
+        enabling it does not expose you to any server.
+        <a href="./about/">What tick does, and its limits</a>.
+      </p>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

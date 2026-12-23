@@ -253,6 +253,12 @@ export function SettingsView() {
       >
         {note}
       </output>
+
+      <p className="text-sm">
+        <a href="./about/" className="underline" style={{ color: 'var(--ink-2)' }}>
+          What tick does, and its limits
+        </a>
+      </p>
     </div>
   )
 }

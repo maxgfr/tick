@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { useDocumentTitle } from './useDocumentTitle.ts'
-import type { TitleInput } from './documentTitle.ts'
+import { HOME_TITLE, type TitleInput } from './documentTitle.ts'
 
 const Probe = ({ input, now }: { input: TitleInput; now: number }) => {
   useDocumentTitle(input, now)
@@ -16,11 +16,11 @@ describe('useDocumentTitle', () => {
         now={1_000}
       />,
     )
-    expect(document.title).toContain('tick')
-    expect(document.title).not.toBe('tick')
+    expect(document.title).toBe('1:00 · tick')
+    expect(document.title).not.toBe(HOME_TITLE)
   })
 
-  it('restores the plain app name on unmount', () => {
+  it('restores the title of the page on unmount', () => {
     // A running countdown used to leave the tab frozen on its last value the
     // moment you navigated to another tool.
     const view = render(
@@ -29,9 +29,9 @@ describe('useDocumentTitle', () => {
         now={1_000}
       />,
     )
-    expect(document.title).not.toBe('tick')
+    expect(document.title).not.toBe(HOME_TITLE)
 
     view.unmount()
-    expect(document.title).toBe('tick')
+    expect(document.title).toBe(HOME_TITLE)
   })
 })

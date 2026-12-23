@@ -77,11 +77,16 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,txt,woff2,webmanifest}'],
-        // The page that copies the data of the old address is a page of its own:
-        // always from the network, never answered with the app's.
-        globIgnores: ['move.html'],
+        // The page that copies the data of the old address, the pages that explain
+        // the app and what search engines read are not the app: always from the
+        // network, never answered with the app's.
+        globIgnores: ['move.html', 'about/**', 'robots.txt', 'og.png'],
         navigateFallback: `${BASE}index.html`,
-        navigateFallbackDenylist: [/^\/move\.html/],
+        navigateFallbackDenylist: [
+          /^\/move\.html/,
+          /^\/about(\/|$)/,
+          /^\/(robots\.txt|sitemap\.xml|og\.png)$/,
+        ],
       },
     }),
   ],
