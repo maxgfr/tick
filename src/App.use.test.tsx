@@ -39,6 +39,9 @@ const importFile = async (contents: unknown): Promise<void> => {
   fireEvent.change(screen.getByLabelText('Import a backup file', { selector: 'input' }), {
     target: { files: [file] },
   })
+  // Once for the file to be read. React renders the outcome when `act` ends, and
+  // only then does the delay before saving begin: once more for that.
+  await act(() => new Promise((done) => setTimeout(done, 300)))
   await act(() => new Promise((done) => setTimeout(done, 300)))
 }
 

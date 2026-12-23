@@ -85,7 +85,7 @@ pnpm dev
 ```
 
 Vite + React 19 + TypeScript (strict) + Tailwind 4 + vite-plugin-pwa, tested
-with Vitest (295 tests), linted with oxlint, formatted with Prettier. Time
+with Vitest (384 tests), linted with oxlint, formatted with Prettier. Time
 logic lives in `src/engine/` as pure, fully tested functions — no React, no
 DOM.
 
