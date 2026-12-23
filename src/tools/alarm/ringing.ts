@@ -35,3 +35,10 @@ export function ringingAlarm(alarms: readonly AlarmItem[], now: number): AlarmIt
     return true
   })
 }
+
+/** When the snooze of this alarm ends and it rings again; null without one. */
+export const snoozeEnd = (alarm: AlarmItem, now: number): number | null => {
+  const { snoozedUntil } = alarm
+  if (snoozedUntil === undefined || snoozedUntil <= now) return null
+  return ringingAlarm([alarm], snoozedUntil) === undefined ? null : snoozedUntil
+}

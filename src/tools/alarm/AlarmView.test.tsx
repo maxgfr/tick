@@ -97,6 +97,17 @@ describe('AlarmView', () => {
     expect(monday.getAttribute('aria-pressed')).toBe('true')
   })
 
+  it('says when a snoozed alarm rings again, and does not call it missed', () => {
+    vi.setSystemTime(new Date(2026, 4, 6, 7, 16))
+    const snoozedUntil = new Date(2026, 4, 6, 7, 20).getTime()
+    const alarm = { id: 'a', time: '07:00', days: [], enabled: true, snoozedUntil }
+    seed({ alarms: { alarms: [alarm] } })
+    mount()
+
+    expect(screen.queryByText('Missed')).toBeNull()
+    expect(screen.getByText(/snoozed, rings again in 4:00/)).toBeTruthy()
+  })
+
   it('shows a Missed badge for an occurrence missed while the app was closed', () => {
     // The occurrence at 07:30 today already passed 2 hours ago, unrung.
     const now = new Date(2025, 9, 8, 9, 30)

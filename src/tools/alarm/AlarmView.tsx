@@ -8,6 +8,7 @@ import { playSignal } from '../../lib/audio.ts'
 import { requestNotificationPermission } from '../../lib/notify.ts'
 import { useDispatch, useStore } from '../../store/context.ts'
 import type { AlarmItem } from '../../store/types.ts'
+import { CATCH_UP_MS, snoozeEnd } from './ringing.ts'
 
 /** "7:30", "07.30", "0730" — a phone's digit keypad has no colon to offer. */
 const TIME = /^([01]?\d|2[0-3])[:.h ]?([0-5]\d)$/i
@@ -18,7 +19,6 @@ const readTime = (text: string): string | null => {
 }
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const CATCH_UP_MS = 15 * 60_000
 const MISSED_WINDOW_MS = 24 * 60 * 60_000
 const BAD_TIME = "Couldn't read that time — use 24-hour HH:MM, like 07:30."
 
@@ -134,8 +134,10 @@ export function AlarmView() {
 function AlarmRow({ alarm, now }: { alarm: AlarmItem; now: number }) {
   const dispatch = useDispatch()
   const last = lastTrigger(alarm, new Date(now))
-  const next = nextTrigger(alarm, new Date(now))
+  const snoozed = snoozeEnd(alarm, now)
+  const next = snoozed ?? nextTrigger(alarm, new Date(now))
   const missed =
+    snoozed === null &&
     last !== null &&
     last > (alarm.lastRangAt ?? 0) &&
     now - last > CATCH_UP_MS &&
@@ -191,7 +193,7 @@ function AlarmRow({ alarm, now }: { alarm: AlarmItem; now: number }) {
         )}
         {next !== null && (
           <span className="text-xs" style={{ color: 'var(--ink-3)' }}>
-            rings in {formatClock(next - now)}
+            {snoozed === null ? 'rings in' : 'snoozed, rings again in'} {formatClock(next - now)}
           </span>
         )}
         <button
