@@ -204,6 +204,17 @@ describe('bestWindows', () => {
     expect(stretched.endMs).toBeGreaterThan(best.endMs)
   })
 
+  it('ends when a meeting started in the last slot ends, not half an hour in', () => {
+    const paris = person('paris', 'Europe/Paris', 15 * 60, 17 * 60)
+    const span = (durationMin: number) => {
+      const best = bestWindows(buildGrid([paris], '2026-05-06', durationMin), 1)[0]!
+      return [best.startMs, best.endMs]
+    }
+    const whole = [at('Europe/Paris', '2026-05-06', 15), at('Europe/Paris', '2026-05-06', 17)]
+    // Two hours only fit from 15:00, and a quarter of an hour anywhere in the day.
+    for (const durationMin of [15, 30, 60, 120]) expect(span(durationMin)).toEqual(whole)
+  })
+
   it('returns nothing for a roster that genuinely cannot meet', () => {
     // London and Auckland in May are eleven hours apart: two ten-hour askable
     // bands that never touch. The view needs that empty answer rather than a

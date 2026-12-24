@@ -58,6 +58,8 @@ export interface Grid {
   /** The civil day shown, "YYYY-MM-DD" in the anchor's zone. */
   day: string
   anchorZoneId: string
+  /** How long the meeting tried in every slot lasts. */
+  durationMin: number
   /** 46, 48 or 50 — a civil day is not always 24 hours long. */
   slots: Slot[]
 }
@@ -185,7 +187,7 @@ export function buildGrid(
 ): Grid {
   const anchor = participants[0]
   if (anchor === undefined || parseDay(day) === null) {
-    return { day, anchorZoneId: anchor?.zoneId ?? 'UTC', slots: [] }
+    return { day, anchorZoneId: anchor?.zoneId ?? 'UTC', durationMin, slots: [] }
   }
 
   const parsed = parseDay(day)!
@@ -232,7 +234,7 @@ export function buildGrid(
     })
   }
 
-  return { day, anchorZoneId: anchor.zoneId, slots }
+  return { day, anchorZoneId: anchor.zoneId, durationMin, slots }
 }
 
 export interface Window {
@@ -255,6 +257,8 @@ export interface Window {
  * one blurred into the other.
  */
 export function bestWindows(grid: Grid, limit: number): Window[] {
+  // Everyone is there until the meeting ends, not only for the slot it starts in.
+  const lengthMs = Math.max(SLOT_MIN, grid.durationMin) * MIN_MS
   const runs = (
     accept: (verdict: SlotVerdict) => boolean,
     verdict: 'all' | 'stretch',
@@ -267,7 +271,7 @@ export function bestWindows(grid: Grid, limit: number): Window[] {
         current = null
         continue
       }
-      const end = slot.startMs + SLOT_MIN * MIN_MS
+      const end = slot.startMs + lengthMs
       if (current === null) current = { startMs: slot.startMs, endMs: end, verdict }
       else current.endMs = end
     }
