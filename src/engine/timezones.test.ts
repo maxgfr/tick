@@ -121,6 +121,17 @@ describe('zonedTimeToInstant', () => {
     expect(new Date(at).toISOString()).toBe('2026-06-14T22:00:00.000Z')
   })
 
+  it('finds both edges in a zone more than twelve hours ahead of UTC', () => {
+    const wall = (month: number, day: number) => {
+      const parts = { year: 2027, month, day, hour: 2, minute: 30 }
+      return new Date(zonedTimeToInstant('Pacific/Auckland', parts)).toISOString()
+    }
+    // 4 April: 02:00 to 03:00 happens twice, the first time at +13.
+    expect(wall(4, 4)).toBe('2027-04-03T13:30:00.000Z')
+    // 26 September: 02:30 does not exist; the clock jumps at 14:00 UTC the day before.
+    expect(wall(9, 26)).toBe('2027-09-25T14:00:00.000Z')
+  })
+
   it('lands inside the spring-forward gap rather than throwing or drifting a day', () => {
     // 02:30 on the EU changeover does not exist; the clock jumps 02:00 → 03:00.
     const at = zonedTimeToInstant('Europe/Paris', {

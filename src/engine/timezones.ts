@@ -92,13 +92,14 @@ export function zonedTimeToInstant(
 ): number {
   const asUTC = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour ?? 0, parts.minute ?? 0)
 
-  // Probe half a day either side, so both offsets in play around a transition
-  // are on the table. Correcting a single guess cannot find the *first* of two
-  // identical wall clocks: both passes converge on the offset after the change.
-  const HALF_DAY = 12 * 3_600_000
+  // Probe a day either side, so both offsets in play around a transition are on
+  // the table: half a day is not enough where the clock is 13 hours ahead.
+  // Correcting a single guess cannot find the *first* of two identical wall
+  // clocks: both passes converge on the offset after the change.
+  const DAY = 24 * 3_600_000
   const candidates = [
-    asUTC - offsetMs(timeZone, new Date(asUTC - HALF_DAY)),
-    asUTC - offsetMs(timeZone, new Date(asUTC + HALF_DAY)),
+    asUTC - offsetMs(timeZone, new Date(asUTC - DAY)),
+    asUTC - offsetMs(timeZone, new Date(asUTC + DAY)),
   ]
 
   const reads = (instant: number): boolean => {
