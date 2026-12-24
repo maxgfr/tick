@@ -7,6 +7,8 @@ calculator, alarms and a big fullscreen display. No account, no server, no
 tracking. It opens straight on your countdowns — no home screen between you and
 your timers.
 
+[![Demo: three kitchen timers run at the same time, the next one fills the screen, then rings](docs/demo.webp)](https://tick.maxgfr.fr/)
+
 **→ [tick.maxgfr.fr](https://tick.maxgfr.fr/)**
 
 ## The tools
